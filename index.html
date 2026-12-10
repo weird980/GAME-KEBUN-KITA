@@ -78,6 +78,7 @@ button{touch-action:manipulation}
 <script>
 (() => {
 'use strict';
+window.onerror = (m, u, l) => { const t = document.getElementById('toast'); t.textContent = 'Ralat: ' + m + ' (baris ' + l + ')'; t.classList.add('on'); };
 const W = 16, H = 16, KEY = 'kebunKampungV2';
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -450,6 +451,31 @@ function workerRun() {
   
 return `👷 tuai ${h}, jaga ${c} (gaji RM${wage})`;
 }
+function bossLeft() { if (S.bday !== S.day) { S.bday = S.day; S.bused = 0; S.bwork = false; } return Math.max(0, S.workers * 6 - S.bused); }
+const emptyTiles = z => T.flat().filter(t => t.zone === z && !plot(t));
+const bossCount = (k, z) => Math.min(emptyTiles(z).length, bossLeft(), Math.floor(S.money / DEF[k].cost));
+function bossHtml() {
+  if (!S.workers) return '';
+  let h = '<p><b>Pekerja minta kelulusan</b> (boleh tanam ' + bossLeft() + ' petak lagi hari ni)</p>';
+  h += '<button class="btn wide" data-do="bwork" ' + (S.bwork ? 'disabled' : '') + '>Tuai & jaga sekarang</button>';
+  Object.keys(DEF).forEach(k => { const d = DEF[k]; if (d.type !== 'crop') return;
+    d.zone.filter(z => S.unlocked[z]).forEach(z => { const n = bossCount(k, z);
+      if (n > 0) h += '<button class="btn gold wide" data-do="bplant" data-k="' + k + '" data-z="' + z + '">Tanam ' + n + ' petak ' + d.n + ' (RM' + n * d.cost + ')</button>'; }); });
+  return h;
+}
+function bossPlant(k, z) {
+  const d = DEF[k], list = emptyTiles(z).slice(0, bossCount(k, z));
+  list.forEach(t => { S.money -= d.cost; S.bused++; S.plots[plotKey(t)] = { k, g: 0, c: (S.rain || S.pam) && d.care === 'siram', r: 0, e: false, w: S.w }; });
+  toast('👷 Siap tanam ' + list.length + ' petak ' + d.n); save(); checkGoals(); drawSheet();
+}
+function bossWork() {
+  bossLeft(); if (S.bwork) return; let cap = S.workers * 6, h = 0, c = 0;
+  Object.keys(S.plots).forEach(key => { const o = S.plots[key]; if (cap > 0 && isReady(o)) { harvestPlot(key, o); cap--; h++; } });
+  Object.values(S.plots).forEach(o => { if (cap <= 0 || !needsCare(o)) return; const d = DEF[o.k]; if (d.care === 'makan') { if (S.money < d.feed) return; S.money -= d.feed; } o.c = true; cap--; c++; });
+  if (h + c) S.bwork = true;
+  toast('👷 Tuai ' + h + ', jaga ' + c + ' petak'); save(); checkGoals(); drawSheet();
+}
+
 function sleep(auto) {
   S.report = '';
   const wkMsg = workerRun(), dvMsg = driverRun();
@@ -635,7 +661,9 @@ function drawSheet() {
     title = '❓ Cara main';
     h = `<ul class="help" style="padding-left:18px;margin:6px 0"><li><b>Ketik petak</b> untuk jalan ke situ: tanam, siram/beri makan, dan tuai.</li><li><b>Seret</b> untuk gerak peta, <b>cubit</b> untuk zum.</li><li>Setiap kerja guna <b>⚡ tenaga</b>. Bila habis, ketik rumah atau butang 😴.</li><li>Jual hasil di <b>🧺 Pasar</b>, harga naik turun setiap hari.</li><li>Ketik tanah <b>🔒</b> untuk buka zon baru: ayam, buah, ikan, kambing, ubi, limau, sawit.</li><li>Ayam, kambing dan ikan perlu <b>makanan (RM)</b> setiap hari. Hasil tak dituai 4 hari akan rosak.</li><li>Hujan 🌧️ menyiram tanaman percuma. Beli <b>Pam Air</b> di 🏪 Kedai (tab Naik Taraf).</li><li>🏭 <b>Kilang</b>: tukar hasil jadi produk yang lebih mahal.</li><li>🏪 <b>Kedai (Kaunter)</b>: layan pelanggan, letak barang di kaunter, dapat tip.</li><li>👷 <b>Pekerja</b> tuai dan jaga semasa anda tidur. 🎯 <b>Kerja</b> untuk duit tambahan.</li><li>🚚 <b>Truk</b> (sebelah kedai): hantar hasil ke Bandar +35%, dan pergi ke <b>Dunia 2</b> yang hasilnya 2×.</li></ul><button class="btn gold wide" data-do="close">Jom bertani!</button>`;
   }
-  if (k === 'laporan') { title = '👷 Laporan pekerja'; h = S.report; }
+  if (k === 'laporan') { title = '👷 Laporan pekerja'; h = S.report + bossHtml(); }
+  
+if (k === 'pekerja') h += bossHtml();
   
 const keep = $('shBody').scrollTop;
   $('shTitle').textContent = title; $('shBody').innerHTML = h; $('shBody').scrollTop = lastK === k ? keep : 0; lastK = k;
@@ -644,7 +672,10 @@ const keep = $('shBody').scrollTop;
 $('shBody').addEventListener('click', e => {
   const b = e.target.closest('[data-do]'); if (!b || b.disabled) return; const d = b.dataset;
   switch (d.do) {
-    case 'plant': doPlant(cur.arg, d.k); break;
+    case 'bplant': bossPlant(d.k, d.z); break;
+    case 'bwork': bossWork(); break;
+    
+case 'plant': doPlant(cur.arg, d.k); break;
     case 'remove': { const t = T[+d.y][+d.x], o = plot(t); if (o) { const df = DEF[o.k]; if (df.type !== 'crop' && df.type !== 'tree') S.money += Math.floor(df.cost * .5); delete S.plots[plotKey(t)]; } save(); closeSheet(); hud(); break; }
     case 'sell': doSell(d.k, !!d.all); break;
     case 'sellall': sellEverything(); break;
@@ -1072,14 +1103,14 @@ function render() {
 /* ================= LOOP ================= */
 let last = performance.now(), saveT = 0;
 function frame(now) {
+  requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now; tm += dt;
   if (!paused) { S.min += dt * 2.5; if (S.min >= 1440) sleep(true); }
   movePlayer(dt); moveNPCs(dt);
   for (let i = floaters.length - 1; i >= 0; i--) { floaters[i].t += dt; if (floaters[i].t > 1.4) floaters.splice(i, 1); }
   const m = Math.floor(S.min); if (m !== lastMin) { lastMin = m; hud(); }
   saveT += dt; if (saveT > 6) { saveT = 0; save(); }
-  if (!paused || (frame.n = (frame.n || 0) + 1) % 10 === 0) render();
-  requestAnimationFrame(frame);
+  render();
 }
 document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) save(); });
 window.addEventListener('pagehide', save);
