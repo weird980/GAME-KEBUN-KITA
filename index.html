@@ -166,7 +166,7 @@ const RECIPES = [
 ];
 const EXTRA = [['nenas','Nenas','🍍',12,'crop','baru',8,6,3],['jagung','Jagung','🌽',8,'crop','baru',5,5,4],['mangga','Harum Manis','🥭',28,'tree','mangga',180,12,8],['ciku','Ciku','🥔',16,'tree','mangga',90,10,8],['manggis','Manggis','🍇',22,'tree','mangga',130,12,8]];
 EXTRA.forEach(([k, n, e, p, type, zone, cost, days, yld]) => { ITEMS[k] = { n, e, p }; DEF[k] = { n, e, zone: [zone], cost, days, out: k, yld, type }; if (type === 'crop') DEF[k].care = 'siram'; else DEF[k].regrow = 6; });
-ITEMS.siakap = { n: 'Ikan siakap', e: '🐡', p: 35 }; ITEMS.kembung = { n: 'Ikan kembung', e: '🦈', p: 12 };
+ITEMS.siakap = { n: 'Ikan siakap', e: '🐡', p: 35 }; ITEMS.kembung = { n: 'Ikan kembung', e: '🦈', p: 12 }; ITEMS.selar = { n: 'Ikan selar', e: '🐟', p: 18 }; ITEMS.ketam = { n: 'Ketam', e: '🦀', p: 55 };
 ZONES.baru = { n: 'Tanah Nenas & Jagung', cost: 3000, x: 17, y: 1, w: 6, h: 4 };
 ZONES.mangga = { n: 'Dusun Harum Manis', cost: 8000, x: 17, y: 6, w: 6, h: 4 };
 FENCE.baru = FENCE.mangga = { rail: '#c8a272', post: '#7a5430' };
@@ -198,7 +198,12 @@ const GOALS = [
   { t: 'Hantar muatan pertama ke Bandar', ok: () => S.stats.trips >= 1, r: 400 },
   { t: 'Beli tanah Dunia 2 (Lembah Emas)', ok: () => S.w2, r: 1500 },
   { t: 'Upah pemandu truk', ok: () => S.driver, r: 800 },
-  { t: 'Kumpul RM60000', ok: () => S.money >= 60000, r: 6000 }
+  { t: 'Kumpul RM60000', ok: () => S.money >= 60000, r: 6000 },
+  { t: 'Tangkap 10 ekor ikan', ok: () => (S.stats.fish || 0) >= 10, r: 300 },
+  { t: 'Makan 10 hidangan di kedai', ok: () => (S.stats.ate || 0) >= 10, r: 200 },
+  { t: 'Berehat 5 kali di wakaf', ok: () => (S.stats.rest || 0) >= 5, r: 200 },
+  { t: 'Tangkap 50 ekor ikan', ok: () => (S.stats.fish || 0) >= 50, r: 1500 },
+  { t: 'Kumpul RM100000 jadi Jutawan Kampung', ok: () => S.money >= 100000, r: 10000 }
 ];
 
 /* ================= STATE ================= */
@@ -224,7 +229,7 @@ function load() {
 }
 let S = load();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-const maxEnergy = () => 20 + 4 * S.lvl;
+const maxEnergy = () => 20 + 4 * S.lvl + 2 * Object.keys(S.unlocked || {}).filter(z => S.unlocked[z]).length;
 const zc = z => ZONES[z].cost * (S.w ? 2 : 1);
 const plotKey = t => t.x + ',' + t.y;
 const plot = t => S.plots[plotKey(t)];
@@ -250,6 +255,7 @@ for (let y = 0; y < 14; y++) for (let x = 0; x < W; x++) {
   if (t.g === 'g' && !t.zone && !t.bld && !t.deco && rnd(x, y, 9) > 0.9) t.deco = rnd(x, y, 10) > 0.5 ? 'semak' : 'bunga';
 }
 [['perigi',14,9],['jerami',13,9],['orakan',8,4],['jerami',15,9]].forEach(([d,x,y])=>{const t=T[y][x]; if(!t.zone&&!t.bld){t.deco=d;t.block=true;}});
+[['wakaf',19,11],['jeti',21,13],['lampu',12,11],['lampu',17,11],['lampu',8,11],['lampu',5,11],['lampu',20,11],['lampu',12,9],['bendera',15,12],['bendera',9,9],['jemuran',3,9],['motor',18,12],['motor',12,12],['tong',22,11],['tong',2,10],['teratai',21,12],['jemuran',22,12]].forEach(([d,x,y])=>{const t=T[y]&&T[y][x]; if(t&&(t.g==='g'||t.g==='s')&&!t.zone&&!t.bld&&!t.block&&(!t.deco||t.deco==='semak'||t.deco==='bunga')){t.deco=d;t.block=true;}});
 const walkable = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !T[y][x].block && !(T[y][x].zone && !S.unlocked[T[y][x].zone]);
 
 /* ================= CANVAS / CAMERA ================= */
@@ -550,7 +556,7 @@ let bite = 0, cast = null;
 function fishHtml() { return '<p>Baling kail, tunggu ikan makan umpan, kemudian cepat tekan Tarik. Setiap balingan ⚡1.</p><p id="fishMsg" style="font-weight:800;font-size:18px">Sedia</p><button class="btn wide" data-do="cast">🎣 Baling kail</button><button class="btn gold wide" data-do="pull">Tarik!</button>'; }
 const say = t => { const e = $('fishMsg'); if (e) e.textContent = t; };
 function castLine() { if (!useEnergy(1)) return; clearTimeout(cast); bite = 0; hud(); say('Menunggu...'); cast = setTimeout(() => { bite = Date.now(); say('❗ Ikan makan umpan!'); }, 2000 + Math.random() * 4000); }
-function pullLine() { clearTimeout(cast); const ok = bite && Date.now() - bite < 1500; bite = 0; if (!ok) return say('Terlepas. Cuba lagi.'); const k = Math.random() < .25 ? 'siakap' : 'kembung'; S.inv[k] = (S.inv[k] || 0) + 1; save(); say('Dapat ' + ITEMS[k].e + ' ' + ITEMS[k].n + '!'); }
+function pullLine() { clearTimeout(cast); const ok = bite && Date.now() - bite < 1500; bite = 0; if (!ok) return say('Terlepas. Cuba lagi.'); const rr = Math.random(), k = rr < .07 ? 'ketam' : rr < .20 ? 'siakap' : rr < .50 ? 'selar' : 'kembung'; S.inv[k] = (S.inv[k] || 0) + 1; S.stats.fish = (S.stats.fish || 0) + 1; save(); checkGoals(); say('Dapat ' + ITEMS[k].e + ' ' + ITEMS[k].n + '!'); }
 
 const FB = { apiKey: 'AIzaSyAZugXw3AK76QdBCEXsdKwMG6BVq0jg6pA', authDomain: 'kebun-kampung.firebaseapp.com', projectId: 'kebun-kampung', storageBucket: 'kebun-kampung.firebasestorage.app', messagingSenderId: '565549190045', appId: '1:565549190045:web:1029dd18a25b7890913d74' };
 let fbReady = null, friends = [];
@@ -599,7 +605,7 @@ function sleep(auto) {
     }
     if (PL[key]) o.c = false;
   }));
-  S.day++; S.min = 360; S.rain = Math.random() < .22; S.mgLeft = 2; S.shop.served = 0; S.shop.cur = null; S.shop.counter = {};
+  S.day++; S.min = 360; S.rain = Math.random() < .22; S.mgLeft = 2; S.eaten = 0; S.rest = 0; S.shop.served = 0; S.shop.cur = null; S.shop.counter = {};
   Object.keys(ITEMS).forEach(k => { S.mult[k] = clamp((S.mult[k] || 1) + (Math.random() * .3 - .15), .6, 1.5); });
   allPlots().forEach(PL => Object.values(PL).forEach(o => { if (DEF[o.k].care === 'siram' && (S.rain || S.pam)) o.c = true; }));
   S.energy = auto ? Math.round(maxEnergy() * .65) : maxEnergy();
@@ -687,6 +693,37 @@ function counterHtml() {
   return `<div class="cust"><b>🧑 ${c.name}</b> nak beli:${lines}</div><p style="margin:8px 0 2px"><b>🛒 Rak anda</b> (ketik ＋ untuk letak di kaunter)</p>${shelf}` +
     `<button class="btn gold wide" data-do="bayar" ${tot > 0 ? '' : 'disabled'}>💰 Kira & terima RM${fm(r1(tot + tip))}${full ? ' (+tip)' : ''}</button><button class="btn red wide" data-do="tolak">Tolak pelanggan</button>`;
 }
+const FOOD = [{ n: 'Teh tarik', e: '🧋', p: 3, en: 2 }, { n: 'Air kelapa', e: '🥥', p: 4, en: 3 }, { n: 'Nasi lemak', e: '🍛', p: 6, en: 5 }, { n: 'Mee goreng', e: '🍜', p: 8, en: 7 }, { n: 'Nasi ayam penyet', e: '🍗', p: 12, en: 10 }];
+function foodHtml() {
+  const n = S.eaten || 0;
+  return `<p>Makan minum dulu supaya bertenaga. Maksimum 6 hidangan sehari. Hari ini: ${n}/6.</p>` + FOOD.map((f, i) => `<div class="row"><div class="ic">${f.e}</div><div class="tx"><b>${f.n}</b><small>Pulih ⚡${f.en}</small></div><button class="btn gold" data-do="eat" data-i="${i}" ${S.money >= f.p && n < 6 && S.energy < maxEnergy() ? '' : 'disabled'}>RM${f.p}</button></div>`).join('');
+}
+function doEat(i) {
+  const f = FOOD[i]; if (!f || (S.eaten || 0) >= 6 || S.money < f.p || S.energy >= maxEnergy()) return;
+  S.money = r1(S.money - f.p); S.energy = Math.min(maxEnergy(), S.energy + f.en); S.eaten = (S.eaten || 0) + 1; S.stats.ate = (S.stats.ate || 0) + 1; save(); hud(); checkGoals(); drawSheet();
+}
+function wakafHtml() {
+  const left = 3 - (S.rest || 0);
+  return `<p>Duduk berehat di wakaf sambil tengok kebun. Setiap rehat ambil masa 1 jam dan pulih ⚡4. Baki rehat hari ini: ${left}/3.</p><button class="btn gold wide" data-do="rest" ${left > 0 && S.energy < maxEnergy() ? '' : 'disabled'}>🛖 Berehat (+⚡4)</button>`;
+}
+function doRest() {
+  if ((S.rest || 0) >= 3 || S.energy >= maxEnergy()) return;
+  S.rest = (S.rest || 0) + 1; S.stats.rest = (S.stats.rest || 0) + 1; S.energy = Math.min(maxEnergy(), S.energy + 4); S.min = Math.min(1439, S.min + 60); save(); hud(); checkGoals(); drawSheet();
+}
+function walkNear(t, cb) {
+  const st = startOf(); const { dist } = bfs(st[0], st[1]); let best = null, bd = 1e9;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = t.x + dx, ny = t.y + dy; if (walkable(nx, ny) && dist[ny][nx] >= 0 && dist[ny][nx] < bd) { bd = dist[ny][nx]; best = [nx, ny]; } }
+  if (best) walkTo(best[0], best[1], cb); else cb();
+}
+function glowPass() {
+  if (DK < .08) return; ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const t = T[y][x]; if (t.deco !== 'lampu' && t.deco !== 'wakaf' && t.deco !== 'jeti') continue;
+    const lamp = t.deco === 'lampu', [px, py] = P(x + .5, y + .5, lamp ? 46 : 28), sx = px * cam.s + cam.x, sy = py * cam.s + cam.y, r = (lamp ? 90 : 45) * cam.s;
+    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, r); g.addColorStop(0, `rgba(255,214,120,${Math.min(lamp ? .5 : .28, DK * .8)})`); g.addColorStop(1, 'rgba(255,214,120,0)'); ctx.fillStyle = g; ctx.fillRect(sx - r, sy - r, 2 * r, 2 * r);
+  }
+  ctx.restore();
+}
 function drawSheet() {
   if (!cur) return; const { k, arg } = cur; let title = '', h = '';
   if (k === 'plant') {
@@ -716,13 +753,13 @@ function drawSheet() {
       `<p style="margin:10px 0 4px;font-size:12px;color:#6a5a45"><b>Harga hari ini</b></p><div style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px">${Object.keys(ITEMS).map(i => `<span>${ITEMS[i].e} RM${fm(price(i))} ${arrow(i)}</span>`).join('')}</div>`;
   } else if (k === 'kedai') {
     const tab = (arg && arg.tab) || 'kaunter'; title = '🏪 Kedai Tani';
-    h = `<div class="tabs"><button class="btn ${tab === 'kaunter' ? 'on' : ''}" data-do="tab" data-t="kaunter">🧾 Kaunter</button><button class="btn ${tab === 'naik' ? 'on' : ''}" data-do="tab" data-t="naik">⬆️ Naik Taraf</button></div>`;
+    h = `<div class="tabs"><button class="btn ${tab === 'kaunter' ? 'on' : ''}" data-do="tab" data-t="kaunter">🧾 Kaunter</button><button class="btn ${tab === 'naik' ? 'on' : ''}" data-do="tab" data-t="naik">⬆️ Naik Taraf</button><button class="btn ${tab === 'makan' ? 'on' : ''}" data-do="tab" data-t="makan">🍜 Makan</button></div>`;
     if (tab === 'naik') h += Object.keys(UPG).map(u => {
       const x = UPG[u]; let btn;
       if (u === 'tenaga') btn = S.lvl >= x.max ? '<small>Maks</small>' : `<button class="btn gold" data-do="upg" data-u="${u}" ${S.money >= x.cost(S.lvl) ? '' : 'disabled'}>RM${x.cost(S.lvl)}</button>`;
       else btn = S[u] ? '<small>✅ Dimiliki</small>' : `<button class="btn gold" data-do="upg" data-u="${u}" ${S.money >= x.cost() ? '' : 'disabled'}>RM${x.cost()}</button>`;
       return `<div class="row"><div class="ic">${x.e}</div><div class="tx"><b>${x.n}${u === 'tenaga' ? ' (' + S.lvl + '/' + x.max + ')' : ''}</b><small>${x.d}</small></div>${btn}</div>`;
-    }).join(''); else h += counterHtml();
+    }).join(''); else if (tab === 'makan') h += foodHtml(); else h += counterHtml();
   } else if (k === 'kilang') {
     title = '🏭 Kilang Kecil';
     h = '<p style="margin:0 0 4px;font-size:12px;color:#6a5a45">Ubah hasil ladang jadi produk yang lebih mahal. Setiap kali buat guna ⚡1.</p>' + RECIPES.map((r, i) => {
@@ -775,6 +812,7 @@ if (k === 'pekerja') h = skillHtml() + h;
   if (k === 'laporan' || k === 'pasar') h = bigHtml() + h;
   
 if (k === 'pancing') { title = '🎣 Memancing'; h = fishHtml(); }
+  if (k === 'wakaf') { title = '🛖 Wakaf Kampung'; h = wakafHtml(); }
   
 if (k === 'online') { title = '🏆 Kawan & Ranking'; h = onlineHtml(); }
   
@@ -811,6 +849,8 @@ case 'plant': doPlant(cur.arg, d.k); break;
     case 'cplus': { const c = S.shop.counter; if ((c[d.k] || 0) < (S.inv[d.k] || 0)) c[d.k] = (c[d.k] || 0) + 1; drawSheet(); break; }
     case 'cmin': { const c = S.shop.counter; if (c[d.k]) c[d.k]--; drawSheet(); break; }
     case 'bayar': payCust(); break;
+    case 'eat': doEat(+d.i); break;
+    case 'rest': doRest(); break;
     case 'tolak': S.shop.cur = null; S.shop.counter = {}; S.shop.served++; save(); drawSheet(); break;
     case 'make': doMake(+d.r); break;
     case 'hire': hire(); break;
@@ -871,11 +911,13 @@ function onTap(sx, sy) {
     if (Math.hypot(w.x - bx, w.y - by) < 14) hit = T[y][x];
   }
   if (hit) t = hit;
-  else if (!t || !t.zone) { const b = tileAt(w.x, w.y + 26); if (b && (b.bld || b.deco === 'kelapa')) t = b; }
+  else if (!t || !t.zone) { const b = tileAt(w.x, w.y + 26); if (b && (b.bld || b.deco === 'kelapa' || b.deco === 'wakaf' || b.deco === 'jeti')) t = b; }
   if (!t) return;
   if (t.bld) { const b = t.bld; walkAdjacent(b, () => { if (b === 'home') show('sleep'); else show(b); }); return; }
   if (t.g === 'w') return show('pancing');
-  if (t.deco === 'kelapa') return;
+  if (t.deco === 'wakaf') { walkNear(t, () => show('wakaf')); return; }
+  if (t.deco === 'jeti') { walkNear(t, () => show('pancing')); return; }
+  if (t.deco === 'kelapa' || t.deco === 'lampu' || t.deco === 'bendera' || t.deco === 'jemuran' || t.deco === 'motor' || t.deco === 'tong' || t.deco === 'teratai') return;
   if (t.zone) { if (!S.unlocked[t.zone]) { show('unlock', t.zone); return; } walkTo(t.x, t.y, () => act(t)); return; }
   walkTo(t.x, t.y, null);
 }
@@ -1105,6 +1147,36 @@ function drawDeco(t) {
     const sw = Math.sin(tm * 2) * 1.5; line(cx, cy + 3, cx, cy - 34, '#6b4a2c', 3); line(cx - 15, cy - 24, cx + 15, cy - 24, '#6b4a2c', 3);
     poly([[cx - 8, cy - 26], [cx + 8, cy - 26], [cx + 6 + sw, cy - 10], [cx - 6 + sw, cy - 10]], '#c0493a'); ell(cx, cy - 33, 5, 5, '#e9c987');
     poly([[cx - 10, cy - 36], [cx + 10, cy - 36], [cx, cy - 46]], '#e3c26a', 'rgba(0,0,0,.2)');
+  } else if (t.deco === 'wakaf') {
+    ell(cx, cy + 4, 24, 8, 'rgba(0,0,0,.18)'); box(t.x + .08, t.y + .08, .84, .84, 9, '#cfa46a', '#a9814a', '#8f6a3a');
+    for (const [px, py] of [[.14, .14], [.86, .14], [.14, .86], [.86, .86]]) { const a = P(t.x + px, t.y + py, 9), b = P(t.x + px, t.y + py, 34); line(a[0], a[1], b[0], b[1], '#6b4a2c', 3); }
+    const ap = P(t.x + .5, t.y + .5, 52);
+    poly([P(t.x - .12, t.y + 1.12, 34), P(t.x + 1.12, t.y + 1.12, 34), ap], '#b5532e', 'rgba(0,0,0,.25)');
+    poly([P(t.x + 1.12, t.y - .12, 34), P(t.x + 1.12, t.y + 1.12, 34), ap], '#8e3a22', 'rgba(0,0,0,.25)');
+  } else if (t.deco === 'jeti') {
+    box(t.x + .3, t.y + .6, .4, 2.4, 5, '#b98f55', '#8f6a3a', '#7a5a30');
+    for (const [px, py] of [[.3, 1.4], [.7, 1.4], [.3, 2.6], [.7, 2.6]]) { const a = P(t.x + px, t.y + py, 0), b = P(t.x + px, t.y + py, 12); line(a[0], a[1], b[0], b[1], '#5a3d22', 3); }
+    const bt = P(t.x + 1.6, t.y + 2.1, 0), bw = Math.sin(tm * 1.6) * 1.5; poly([[bt[0] - 16, bt[1] - 5 + bw], [bt[0] + 16, bt[1] - 5 + bw], [bt[0] + 10, bt[1] + 3 + bw], [bt[0] - 10, bt[1] + 3 + bw]], '#d4532f', 'rgba(0,0,0,.3)'); line(bt[0], bt[1] - 5 + bw, bt[0], bt[1] - 20 + bw, '#6b4a2c', 2);
+    const lp = P(t.x + .5, t.y + 3, 12); ell(lp[0], lp[1] - 6, 3, 3, '#ffe6a0');
+  } else if (t.deco === 'lampu') {
+    ell(cx, cy + 3, 8, 3, 'rgba(0,0,0,.2)'); line(cx, cy + 2, cx, cy - 44, '#3a3a42', 3); line(cx, cy - 44, cx + 6, cy - 46, '#3a3a42', 2);
+    ell(cx + 6, cy - 48, 5, 4, DK > .08 ? '#fff2b0' : '#e8dca0'); ell(cx, cy + 1, 4, 2, '#2a2a30');
+  } else if (t.deco === 'bendera') {
+    ell(cx, cy + 3, 7, 3, 'rgba(0,0,0,.2)'); line(cx, cy + 2, cx, cy - 58, '#8a8a92', 3);
+    for (let i = 0; i < 7; i++) { const wv = Math.sin(tm * 3 + i * .7) * 1.6; const fy = cy - 56 + i * 2.6; ctx.fillStyle = i % 2 ? '#fff' : '#cc1f2e'; ctx.fillRect(cx + 2, fy + wv * .3, 26 + wv, 2.7); }
+    ctx.fillStyle = '#1b2f86'; ctx.fillRect(cx + 2, cy - 56, 13, 9.5); ell(cx + 8, cy - 51, 2.6, 2.6, '#f5d13a');
+  } else if (t.deco === 'jemuran') {
+    const sw = Math.sin(tm * 2 + t.x) * 1.5; ell(cx, cy + 3, 18, 5, 'rgba(0,0,0,.15)'); line(cx - 16, cy + 2, cx - 16, cy - 30, '#6b4a2c', 3); line(cx + 16, cy + 2, cx + 16, cy - 30, '#6b4a2c', 3); line(cx - 16, cy - 28, cx + 16, cy - 28, '#9a9a9a', 1.5);
+    [['#e0524a', -10], ['#4a8de0', -1], ['#f2c14a', 8]].forEach(([c, ox]) => poly([[cx + ox - 4, cy - 28], [cx + ox + 4, cy - 28], [cx + ox + 5 + sw, cy - 14], [cx + ox - 5 + sw, cy - 14]], c));
+  } else if (t.deco === 'motor') {
+    ell(cx, cy + 3, 18, 5, 'rgba(0,0,0,.18)'); ell(cx - 11, cy - 3, 6, 6, '#222'); ell(cx - 11, cy - 3, 3, 3, '#999'); ell(cx + 11, cy - 3, 6, 6, '#222'); ell(cx + 11, cy - 3, 3, 3, '#999');
+    poly([[cx - 10, cy - 4], [cx + 6, cy - 4], [cx + 4, cy - 14], [cx - 6, cy - 14]], '#c8352f', 'rgba(0,0,0,.25)'); poly([[cx - 12, cy - 15], [cx - 1, cy - 15], [cx - 1, cy - 18], [cx - 12, cy - 18]], '#2a2a2a'); line(cx + 11, cy - 3, cx + 7, cy - 18, '#888', 2); line(cx + 4, cy - 19, cx + 10, cy - 20, '#333', 2);
+  } else if (t.deco === 'tong') {
+    ell(cx, cy + 3, 11, 4, 'rgba(0,0,0,.18)'); poly([[cx - 9, cy - 20], [cx + 9, cy - 20], [cx + 9, cy], [cx - 9, cy]], '#3b6fa0'); ell(cx, cy, 9, 3.5, '#3b6fa0'); ell(cx, cy - 20, 9, 3.5, '#6fa3d1'); line(cx - 9, cy - 13, cx + 9, cy - 13, '#2a4f78', 1.5); line(cx - 9, cy - 6, cx + 9, cy - 6, '#2a4f78', 1.5);
+  } else if (t.deco === 'teratai') {
+    diamond(t.x, t.y, '#8a6a43', .02); diamond(t.x, t.y, '#3a9ab5', .12);
+    for (const [ox, oy, r] of [[.35, .4, 6], [.65, .5, 7], [.5, .7, 5]]) { const q = P(t.x + ox, t.y + oy); ell(q[0], q[1], r, r * .5, '#3f9c48'); }
+    const f = P(t.x + .55, t.y + .45); ell(f[0], f[1] - 3, 3.5, 3, '#ff8fb3'); ell(f[0], f[1] - 4, 1.8, 1.8, '#ffe27a');
   } else if (t.deco === 'semak') { ell(cx, cy + 1, 9, 5, '#3f8a3a'); ell(cx - 4, cy - 2, 6, 5, '#4d9d45'); ell(cx + 4, cy - 1, 6, 4.5, '#56a84d'); }
   else if (t.deco === 'bunga') { for (let i = 0; i < 4; i++) { const fx = cx + (rnd(t.x, t.y, 11 + i) - .5) * 20, fy = cy + (rnd(t.x, t.y, 21 + i) - .5) * 8; line(fx, fy, fx, fy - 4, '#4a8f3a', 1); ell(fx, fy - 5, 2.2, 2.2, ['#ff7b9c', '#ffd24a', '#fff', '#b58cf0'][i]); } }
 }
@@ -1220,6 +1292,7 @@ function render() {
 for (const f of floaters) { ctx.globalAlpha = clamp(1 - f.t / 1.4, 0, 1); ctx.font = 'bold 13px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(f.text, f.x, f.y - f.t * 26); ctx.fillStyle = f.col; ctx.fillText(f.text, f.x, f.y - f.t * 26); ctx.globalAlpha = 1; }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (DK > .01) { ctx.fillStyle = `rgba(14,24,70,${DK * .6})`; ctx.fillRect(0, 0, VW, VH); }
+  glowPass();
   if (S.w) { ctx.fillStyle = 'rgba(255,170,50,.13)'; ctx.fillRect(0, 0, VW, VH); }
   const warm = Math.max(0, 1 - Math.abs(h - 18) / 1.6) * .17; if (warm > .005) { ctx.fillStyle = `rgba(255,140,40,${warm})`; ctx.fillRect(0, 0, VW, VH); }
   const dawn = Math.max(0, 1 - Math.abs(h - 6.4) / 1.1) * .12; if (dawn > .005) { ctx.fillStyle = `rgba(255,190,160,${dawn})`; ctx.fillRect(0, 0, VW, VH); }
