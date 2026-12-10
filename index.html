@@ -44,6 +44,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#173d33;font-family:sy
 .tabs{display:flex;gap:6px;margin-bottom:8px}.tabs .btn{flex:1;background:#d9cfb0;color:#4a3520}.tabs .btn.on{background:var(--gold)}
 .cust{background:#fff;border-radius:12px;padding:8px 10px;margin-bottom:6px}
 .mg{height:64px;font-size:30px;background:#e9dfc3;color:#000;padding:0}
+.btn:disabled,.btn.gold:disabled,.btn.red:disabled{background:#b9b2a0;color:#eee}
+button{touch-action:manipulation}
+#shBody{min-height:0}
+#sheet{max-height:85vh}
 </style>
 </head>
 <body>
@@ -249,7 +253,7 @@ function fitCam() {
   cam.y = 62 - BY0 * s + (availH - sh * s) / 2;
 }
 function resize() {
-  DPR = Math.min(2, window.devicePixelRatio || 1); VW = window.innerWidth; VH = window.innerHeight;
+  DPR = Math.min(1.5, window.devicePixelRatio || 1); VW = window.innerWidth; VH = window.innerHeight;
   cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR);
   if (!cam.user) fitCam();
 }
@@ -337,7 +341,7 @@ function walkAdjacent(name, cb) {
 function movePlayer(dt) {
   const p = player;
   if (!p.path.length) { p.moving = false; if (p.then) { const f = p.then; p.then = null; f(); } return; }
-  p.moving = true; const [tx, ty] = p.path[0]; const dx = tx + .5 - p.x, dy = ty + .5 - p.y, dist = Math.hypot(dx, dy), step = 3.6 * dt;
+  p.moving = true; const [tx, ty] = p.path[0]; const dx = tx + .5 - p.x, dy = ty + .5 - p.y, dist = Math.hypot(dx, dy), step = 7 * dt;
   if (Math.abs(dx - dy) > .02) p.face = (dx - dy) > 0 ? 1 : -1;
   if (dist <= step) { p.x = tx + .5; p.y = ty + .5; p.path.shift(); } else { p.x += dx / dist * step; p.y += dy / dist * step; }
 }
@@ -439,12 +443,17 @@ function workerRun() {
   if (!S.workers) return '';
   const wage = S.workers * WAGE; if (S.money < wage) return '👷 gaji tak cukup, pekerja tak kerja';
   S.money -= wage; let cap = S.workers * 6, h = 0, c = 0;
-  for (const PL of allPlots()) for (const key of Object.keys(PL)) { if (cap <= 0) break; const o = PL[key]; if (o && isReady(o)) { harvestPlot(key, o, PL); cap--; h++; } }
+  const got = {};
+  for (const PL of allPlots()) for (const key of Object.keys(PL)) { if (cap <= 0) break; const o = PL[key]; if (o && isReady(o)) { const nm = DEF[o.k].out, q = harvestPlot(key, o, PL); got[nm] = (got[nm] || 0) + q; cap--; h++; } }
   for (const PL of allPlots()) for (const key of Object.keys(PL)) { if (cap <= 0) break; const o = PL[key]; if (!o || !needsCare(o)) continue; const d = DEF[o.k]; if (d.care === 'makan') { if (S.money < d.feed) continue; S.money -= d.feed; } o.c = true; cap--; c++; }
-  return `👷 tuai ${h}, jaga ${c} (gaji RM${wage})`;
+  S.report = '<p>Tuai ' + h + ' petak, jaga ' + c + ' petak. Gaji RM' + wage + '.</p><p>' + (Object.keys(got).map(k => ITEMS[k].e + ' ' + ITEMS[k].n + ' ×' + got[k]).join('<br>') || 'Tiada hasil dituai.') + '</p>';
+  
+return `👷 tuai ${h}, jaga ${c} (gaji RM${wage})`;
 }
 function sleep(auto) {
+  S.report = '';
   const wkMsg = workerRun(), dvMsg = driverRun();
+  setTimeout(() => { if (S.report) show('laporan'); });
   const night = [];
   allPlots().forEach(PL => Object.keys(PL).forEach(key => {
     const o = PL[key], d = DEF[o.k], was = isReady(o);
@@ -626,7 +635,9 @@ function drawSheet() {
     title = '❓ Cara main';
     h = `<ul class="help" style="padding-left:18px;margin:6px 0"><li><b>Ketik petak</b> untuk jalan ke situ: tanam, siram/beri makan, dan tuai.</li><li><b>Seret</b> untuk gerak peta, <b>cubit</b> untuk zum.</li><li>Setiap kerja guna <b>⚡ tenaga</b>. Bila habis, ketik rumah atau butang 😴.</li><li>Jual hasil di <b>🧺 Pasar</b>, harga naik turun setiap hari.</li><li>Ketik tanah <b>🔒</b> untuk buka zon baru: ayam, buah, ikan, kambing, ubi, limau, sawit.</li><li>Ayam, kambing dan ikan perlu <b>makanan (RM)</b> setiap hari. Hasil tak dituai 4 hari akan rosak.</li><li>Hujan 🌧️ menyiram tanaman percuma. Beli <b>Pam Air</b> di 🏪 Kedai (tab Naik Taraf).</li><li>🏭 <b>Kilang</b>: tukar hasil jadi produk yang lebih mahal.</li><li>🏪 <b>Kedai (Kaunter)</b>: layan pelanggan, letak barang di kaunter, dapat tip.</li><li>👷 <b>Pekerja</b> tuai dan jaga semasa anda tidur. 🎯 <b>Kerja</b> untuk duit tambahan.</li><li>🚚 <b>Truk</b> (sebelah kedai): hantar hasil ke Bandar +35%, dan pergi ke <b>Dunia 2</b> yang hasilnya 2×.</li></ul><button class="btn gold wide" data-do="close">Jom bertani!</button>`;
   }
-  const keep = $('shBody').scrollTop;
+  if (k === 'laporan') { title = '👷 Laporan pekerja'; h = S.report; }
+  
+const keep = $('shBody').scrollTop;
   $('shTitle').textContent = title; $('shBody').innerHTML = h; $('shBody').scrollTop = lastK === k ? keep : 0; lastK = k;
   $('sheet').classList.add('open'); $('shade').classList.add('on'); paused = true;
 }
@@ -682,12 +693,13 @@ function hud() {
 /* ================= INPUT ================= */
 const ptrs = new Map(); let pinch = null;
 cv.addEventListener('pointerdown', e => {
+  if (e.isPrimary) { ptrs.clear(); pinch = null; }
   cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false });
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: cam.s }; }
 });
 cv.addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-  if (Math.hypot(p.x - p.sx, p.y - p.sy) > 8) p.moved = true;
+  if (Math.hypot(p.x - p.sx, p.y - p.sy) > 16) p.moved = true;
   if (ptrs.size === 1 && p.moved) { cam.x += dx; cam.y += dy; cam.user = true; clampCam(); }
   else if (ptrs.size === 2 && pinch) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, pinch.s * d / pinch.d); clampCam(); ptrs.forEach(q => q.moved = true); }
 });
@@ -697,8 +709,16 @@ cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clie
 function tileAt(wx, wy) { const gx = (wx / 32 + wy / 16) / 2, gy = (wy / 16 - wx / 32) / 2; const x = Math.floor(gx), y = Math.floor(gy); return (x >= 0 && y >= 0 && x < W && y < H) ? T[y][x] : null; }
 function onTap(sx, sy) {
   if (paused) return; const w = toWorld(sx, sy);
-  let t = tileAt(w.x, w.y + 26);
-  if (!(t && (t.bld || t.deco === 'kelapa' || (plot(t) && DEF[plot(t).k].type === 'tree')))) t = tileAt(w.x, w.y);
+  let t = tileAt(w.x, w.y), hit = null;
+  for (const key in S.plots) {
+    const [x, y] = key.split(',').map(Number), o = S.plots[key], ready = isReady(o);
+    if (!ready && !needsCare(o)) continue;
+    const ty = DEF[o.k].type, hg = ty === 'tree' ? 78 : ty === 'crop' ? 44 : 36;
+    const [bx, by] = P(x + .5, y + .5, ready ? hg : hg - 6);
+    if (Math.hypot(w.x - bx, w.y - by) < 14) hit = T[y][x];
+  }
+  if (hit) t = hit;
+  else if (!t || !t.zone) { const b = tileAt(w.x, w.y + 26); if (b && (b.bld || b.deco === 'kelapa')) t = b; }
   if (!t) return;
   if (t.bld) { const b = t.bld; walkAdjacent(b, () => { if (b === 'home') show('sleep'); else show(b); }); return; }
   if (t.g === 'w' || t.deco === 'kelapa') return;
@@ -1058,7 +1078,8 @@ function frame(now) {
   for (let i = floaters.length - 1; i >= 0; i--) { floaters[i].t += dt; if (floaters[i].t > 1.4) floaters.splice(i, 1); }
   const m = Math.floor(S.min); if (m !== lastMin) { lastMin = m; hud(); }
   saveT += dt; if (saveT > 6) { saveT = 0; save(); }
-  render(); requestAnimationFrame(frame);
+  if (!paused || (frame.n = (frame.n || 0) + 1) % 10 === 0) render();
+  requestAnimationFrame(frame);
 }
 document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) save(); });
 window.addEventListener('pagehide', save);
