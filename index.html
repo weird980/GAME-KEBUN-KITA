@@ -248,8 +248,8 @@ const cam = { x: 0, y: 0, s: 1, min: .5, max: 3, user: false };
 const BX0 = -(H) * 32 - 20, BX1 = W * 32 + 20, BY0 = -90, BY1 = (W + H) * 16 + 30;
 function fitCam() {
   const sw = BX1 - BX0, sh = BY1 - BY0, availH = VH - 150;
-  const s = Math.min(VW / sw, availH / sh);
-  cam.s = s; cam.min = s * .85; cam.max = s * 3.4;
+  const s0 = Math.min(VW / sw, availH / sh), s = s0 * 1.5;
+  cam.s = s; cam.min = s0 * .85; cam.max = s * 3.4;
   cam.x = VW / 2 - ((BX0 + BX1) / 2) * s;
   cam.y = 62 - BY0 * s + (availH - sh * s) / 2;
 }
@@ -443,7 +443,7 @@ const allPlots = () => [S.plots, S.alt.plots];
 function workerRun() {
   if (!S.workers) return '';
   const wage = S.workers * WAGE; if (S.money < wage) return '👷 gaji tak cukup, pekerja tak kerja';
-  S.money -= wage; let cap = S.workers * 6, h = 0, c = 0;
+  S.money -= wage; let cap = S.workers * (6 + 4 * (S.skill || 0)), h = 0, c = 0;
   const got = {};
   for (const PL of allPlots()) for (const key of Object.keys(PL)) { if (cap <= 0) break; const o = PL[key]; if (o && isReady(o)) { const nm = DEF[o.k].out, q = harvestPlot(key, o, PL); got[nm] = (got[nm] || 0) + q; cap--; h++; } }
   for (const PL of allPlots()) for (const key of Object.keys(PL)) { if (cap <= 0) break; const o = PL[key]; if (!o || !needsCare(o)) continue; const d = DEF[o.k]; if (d.care === 'makan') { if (S.money < d.feed) continue; S.money -= d.feed; } o.c = true; cap--; c++; }
@@ -451,7 +451,7 @@ function workerRun() {
   
 return `👷 tuai ${h}, jaga ${c} (gaji RM${wage})`;
 }
-function bossLeft() { if (S.bday !== S.day) { S.bday = S.day; S.bused = 0; S.bwork = false; } return Math.max(0, S.workers * 6 - S.bused); }
+function bossLeft() { if (S.bday !== S.day) { S.bday = S.day; S.bused = 0; S.bwork = false; } return Math.max(0, S.workers * (6 + 4 * (S.skill || 0)) - S.bused); }
 const emptyTiles = z => T.flat().filter(t => t.zone === z && !plot(t));
 const bossCount = (k, z) => Math.min(emptyTiles(z).length, bossLeft(), Math.floor(S.money / DEF[k].cost));
 function bossHtml() {
@@ -469,16 +469,56 @@ function bossPlant(k, z) {
   toast('👷 Siap tanam ' + list.length + ' petak ' + d.n); save(); checkGoals(); drawSheet();
 }
 function bossWork() {
-  bossLeft(); if (S.bwork) return; let cap = S.workers * 6, h = 0, c = 0;
+  bossLeft(); if (S.bwork) return; let cap = S.workers * (6 + 4 * (S.skill || 0)), h = 0, c = 0;
   Object.keys(S.plots).forEach(key => { const o = S.plots[key]; if (cap > 0 && isReady(o)) { harvestPlot(key, o); cap--; h++; } });
   Object.values(S.plots).forEach(o => { if (cap <= 0 || !needsCare(o)) return; const d = DEF[o.k]; if (d.care === 'makan') { if (S.money < d.feed) return; S.money -= d.feed; } o.c = true; cap--; c++; });
   if (h + c) S.bwork = true;
   toast('👷 Tuai ' + h + ', jaga ' + c + ' petak'); save(); checkGoals(); drawSheet();
 }
 
+function teamRun() {
+  if (!S.workers) return '';
+  const wage = S.workers * WAGE; if (S.money < wage) return '👷 gaji tak cukup, pekerja tak kerja';
+  S.money -= wage; let h = 0, c = 0, n = 0, sale = 0;
+  const worlds = [[S.plots, S.unlocked, S.w, false]]; if (S.w2) worlds.push([S.alt.plots, S.alt.unlocked, S.w ^ 1, true]);
+  worlds.forEach(([PL, open, w, away]) => {
+    let cap = S.workers * (6 + 4 * (S.skill || 0));
+    const put = (key, k) => { const d = DEF[k]; if (S.money < d.cost) return; S.money -= d.cost; PL[key] = { k, g: 0, c: true, r: 0, e: false, w }; n++; };
+    Object.keys(PL).forEach(key => { const o = PL[key]; if (cap <= 0 || !isReady(o)) return; const k = o.k, d = DEF[k], q = harvestPlot(key, o, PL); cap--; h++;
+      if (away) { S.inv[d.out] -= q; S.stats.sold += q; sale += q * price(d.out); }
+      if (!PL[key] && (d.type === 'crop' || d.type === 'fish')) put(key, k); });
+    Object.values(PL).forEach(o => { if (cap <= 0 || !needsCare(o)) return; const d = DEF[o.k]; if (d.care === 'makan') { if (S.money < d.feed) return; S.money -= d.feed; } o.c = true; cap--; c++; });
+    if (away) T.flat().forEach(t => { const k = { sawah: 'padi', sayur: 'kangkung', ladang: 'keledek' }[t.zone]; if (cap > 0 && k && open[t.zone] && !PL[plotKey(t)]) { put(plotKey(t), k); cap--; } });
+  });
+  S.money = r1(S.money + sale);
+  S.report = '<p>👷 Tuai ' + h + ', tanam ' + n + ', jaga ' + c + ' petak. Gaji RM' + wage + '.' + (S.w2 ? '<br>🌍 Jualan dari dunia satu lagi: <b>RM' + fm(r1(sale)) + '</b>' : '') + '</p>';
+  return '👷 tuai ' + h + ', tanam ' + n;
+}
+function bigNow() {
+  if (S.big && S.day <= S.big.due) return S.big;
+  const pool = ['padi', 'kangkung', 'cili', 'beras']; if (S.unlocked.reban) pool.push('telur'); if (S.unlocked.kolam) pool.push('ikan'); if (S.unlocked.dusun) pool.push('pisang');
+  const want = pool.sort(() => Math.random() - .5).slice(0, 2).map(k => [k, 20 + Math.floor(Math.random() * 21)]);
+  const name = ['Kenduri Tok Penghulu', 'Majlis kahwin Kak Ros', 'Jamuan sekolah', 'Pesta kampung'][Math.floor(Math.random() * 4)];
+  S.big = { name, want, due: S.day + 5, done: false, pay: Math.round(want.reduce((a, [k, q]) => a + q * ITEMS[k].p, 0) * 2) }; save(); return S.big;
+}
+const bigOk = b => !b.done && b.want.every(([k, q]) => (S.inv[k] || 0) >= q);
+function bigHtml() {
+  const b = bigNow(); if (b.done) return '<div class="cust">✅ Tempahan siap. Tempahan baru lepas Hari ' + b.due + '.</div>';
+  return '<div class="cust"><b>📦 ' + b.name + '</b> (sebelum habis Hari ' + b.due + ')<br>' + b.want.map(([k, q]) => ITEMS[k].e + ' ' + ITEMS[k].n + ' ' + (S.inv[k] || 0) + '/' + q).join('<br>') + '<button class="btn gold wide" data-do="big" ' + (bigOk(b) ? '' : 'disabled') + '>Hantar, dapat RM' + b.pay + '</button></div>';
+}
+function bigSend() { const b = bigNow(); if (!bigOk(b)) return; b.want.forEach(([k, q]) => S.inv[k] -= q); S.money = r1(S.money + b.pay); b.done = true; toast('📦 +RM' + b.pay); save(); checkGoals(); drawSheet(); }
+function skillHtml() { const l = S.skill || 0; return '<p><b>Kemahiran pekerja: tahap ' + l + '/3</b> (' + (6 + 4 * l) + ' petak seorang)</p>' + (l < 3 ? '<button class="btn gold wide" data-do="skill" ' + (S.money >= 1000 * (l + 1) ? '' : 'disabled') + '>Latih semua pekerja RM' + 1000 * (l + 1) + '</button>' : ''); }
+function skillUp() { const l = S.skill || 0, c = 1000 * (l + 1); if (l >= 3 || S.money < c) return; S.money -= c; S.skill = l + 1; save(); hud(); drawSheet(); }
+function ambience() {
+  for (let i = 0; i < 6; i++) { const [x, y] = P(2 + i * 2.3 + Math.sin(tm * .7 + i) * 1.2, 3 + (i * 5) % 9 + Math.cos(tm * .5 + i), 22), f = 1 + Math.abs(Math.sin(tm * 9 + i)) * 3, col = ['#ff7b9c', '#ffd24a', '#b58cf0'][i % 3]; if (DK < .2) { ell(x - f / 2, y, f, 2.5, col); ell(x + f / 2, y, f, 2.5, col); } }
+  for (let i = 0; i < 3; i++) { const x = ((tm * 30 + i * 40) % 1200) - 600, y = -40 + i * 12, w = Math.sin(tm * 6 + i) * 4; line(x - 7, y - w, x, y, '#334', 1.5); line(x, y, x + 7, y - w, '#334', 1.5); }
+  const [bx, by] = P((tm * .4) % 15, 15); poly([[bx - 18, by - 4], [bx + 18, by - 4], [bx + 10, by + 5], [bx - 10, by + 5]], '#8a5a35'); line(bx, by - 4, bx, by - 30, '#6b4a2c', 2); poly([[bx + 2, by - 29], [bx + 16, by - 10], [bx + 2, by - 10]], '#fff6dc');
+  if (DK > .22) ['home', 'kedai', 'kilang'].forEach(k => { const b = BLD[k], [x, y] = P(b.gx + b.w / 2, b.gy + b.d, 20); ell(x, y, 26, 18, 'rgba(255,210,90,.3)'); });
+}
+
 function sleep(auto) {
   S.report = '';
-  const wkMsg = workerRun(), dvMsg = driverRun();
+  const wkMsg = teamRun(), dvMsg = driverRun();
   setTimeout(() => { if (S.report) show('laporan'); });
   const night = [];
   allPlots().forEach(PL => Object.keys(PL).forEach(key => {
@@ -665,6 +705,9 @@ function drawSheet() {
   
 if (k === 'pekerja') h += bossHtml();
   
+if (k === 'pekerja') h = skillHtml() + h;
+  if (k === 'laporan' || k === 'pasar') h = bigHtml() + h;
+  
 const keep = $('shBody').scrollTop;
   $('shTitle').textContent = title; $('shBody').innerHTML = h; $('shBody').scrollTop = lastK === k ? keep : 0; lastK = k;
   $('sheet').classList.add('open'); $('shade').classList.add('on'); paused = true;
@@ -674,6 +717,9 @@ $('shBody').addEventListener('click', e => {
   switch (d.do) {
     case 'bplant': bossPlant(d.k, d.z); break;
     case 'bwork': bossWork(); break;
+    
+case 'big': bigSend(); break;
+    case 'skill': skillUp(); break;
     
 case 'plant': doPlant(cur.arg, d.k); break;
     case 'remove': { const t = T[+d.y][+d.x], o = plot(t); if (o) { const df = DEF[o.k]; if (df.type !== 'crop' && df.type !== 'tree') S.money += Math.floor(df.cost * .5); delete S.plots[plotKey(t)]; } save(); closeSheet(); hud(); break; }
@@ -1088,7 +1134,9 @@ function render() {
   items.push({ d: player.x + player.y + .01, f: () => { const [cx, cy] = P(player.x, player.y); person(cx, cy, PLAYER_LOOK, player.face, player.moving); } });
   items.sort((a, b) => a.d - b.d); indicators.length = 0; items.forEach(i => i.f());
   indicators.forEach(i => bubble(i[0], i[1], i[2], i[3]));
-  for (const f of floaters) { ctx.globalAlpha = clamp(1 - f.t / 1.4, 0, 1); ctx.font = 'bold 13px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(f.text, f.x, f.y - f.t * 26); ctx.fillStyle = f.col; ctx.fillText(f.text, f.x, f.y - f.t * 26); ctx.globalAlpha = 1; }
+  ambience();
+  
+for (const f of floaters) { ctx.globalAlpha = clamp(1 - f.t / 1.4, 0, 1); ctx.font = 'bold 13px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(f.text, f.x, f.y - f.t * 26); ctx.fillStyle = f.col; ctx.fillText(f.text, f.x, f.y - f.t * 26); ctx.globalAlpha = 1; }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (DK > .01) { ctx.fillStyle = `rgba(14,24,70,${DK * .6})`; ctx.fillRect(0, 0, VW, VH); }
   if (S.w) { ctx.fillStyle = 'rgba(255,170,50,.13)'; ctx.fillRect(0, 0, VW, VH); }
