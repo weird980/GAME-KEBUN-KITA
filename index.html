@@ -79,7 +79,7 @@ button{touch-action:manipulation}
 (() => {
 'use strict';
 window.onerror = (m, u, l) => { const t = document.getElementById('toast'); t.textContent = 'Ralat: ' + m + ' (baris ' + l + ')'; t.classList.add('on'); };
-const W = 16, H = 16, KEY = 'kebunKampungV2';
+const W = 24, H = 16, KEY = 'kebunKampungV2';
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -162,6 +162,15 @@ const RECIPES = [
   { k: 'minyak', in: { sawit: 6 }, out: 2 }, { k: 'cekodok', in: { pisang: 5 }, out: 4 }, { k: 'telurmasin', in: { telur: 4 }, out: 3 },
   { k: 'ikansalai', in: { ikan: 4 }, out: 3 }, { k: 'rendang', in: { kambing: 1 }, out: 6 }
 ];
+const EXTRA = [['nenas','Nenas','🍍',12,'crop','baru',8,6,3],['jagung','Jagung','🌽',8,'crop','baru',5,5,4],['mangga','Harum Manis','🥭',28,'tree','mangga',180,12,8],['ciku','Ciku','🥔',16,'tree','mangga',90,10,8],['manggis','Manggis','🍇',22,'tree','mangga',130,12,8]];
+EXTRA.forEach(([k, n, e, p, type, zone, cost, days, yld]) => { ITEMS[k] = { n, e, p }; DEF[k] = { n, e, zone: [zone], cost, days, out: k, yld, type }; if (type === 'crop') DEF[k].care = 'siram'; else DEF[k].regrow = 6; });
+ITEMS.siakap = { n: 'Ikan siakap', e: '🐡', p: 35 }; ITEMS.kembung = { n: 'Ikan kembung', e: '🦈', p: 12 };
+ZONES.baru = { n: 'Tanah Nenas & Jagung', cost: 3000, x: 17, y: 1, w: 6, h: 4 };
+ZONES.mangga = { n: 'Dusun Harum Manis', cost: 8000, x: 17, y: 6, w: 6, h: 4 };
+FENCE.baru = FENCE.mangga = { rail: '#c8a272', post: '#7a5430' };
+UPG.traktor = { n: 'Traktor Pembajak', e: '🚜', d: 'Hasil tanaman 1.5×', cost: () => 5000 };
+UPG.subur = { n: 'Tanah Subur', e: '🌱', d: 'Tanaman & pokok membesar 2× laju', cost: () => 8000 };
+
 const WAGE = 18, WMAX = 6, hireCost = n => 200 * (n + 1);
 const GOALS = [
   { t: 'Tuai hasil pertama', ok: () => S.stats.harv >= 1, r: 15 },
@@ -228,7 +237,7 @@ for (let y = 0; y < H; y++) { T[y] = []; for (let x = 0; x < W; x++) T[y][x] = {
 for (let y = 14; y < H; y++) for (let x = 0; x < W; x++) { T[y][x].g = 'w'; T[y][x].block = true; }
 for (let x = 0; x < W; x++) T[13][x].g = 's';
 for (let x = 0; x < W; x++) { T[5][x].g = 'p'; T[10][x].g = 'p'; }
-for (let y = 0; y < 14; y++) T[y][6].g = 'p';
+for (let y = 0; y < 14; y++) T[y][6].g = T[y][16].g = 'p';
 Object.entries(ZONES).forEach(([k, z]) => { for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) T[y][x].zone = k; });
 Object.entries(BLD).forEach(([k, b]) => { for (let y = b.gy; y < b.gy + b.d; y++) for (let x = b.gx; x < b.gx + b.w; x++) { T[y][x].bld = k; T[y][x].block = true; } });
 [[0,12],[2,13],[4,13],[11,13],[12,13],[15,13],[0,7],[0,9],[0,3],[15,11],[8,9],[15,4],[11,4],[9,4]].forEach(([x, y]) => {
@@ -386,7 +395,9 @@ function doCare(t) {
   o.c = true; save(); hud();
 }
 function harvestPlot(key, o, pl) {
-  const d = DEF[o.k], q = (d.yld + (S.baja && (d.type === 'crop' || d.type === 'tree') ? 1 : 0)) * (o.w && d.type !== 'meat' ? 2 : 1);
+  const d = DEF[o.k]; let q = (d.yld + (S.baja && (d.type === 'crop' || d.type === 'tree') ? 1 : 0)) * (o.w && d.type !== 'meat' ? 2 : 1);
+  if (d.type === 'crop' && S.traktor) q = Math.round(q * 1.5);
+  if (d.type !== 'meat') q += S.skill || 0;
   S.inv[d.out] = (S.inv[d.out] || 0) + q; S.stats.harv++;
   if (d.regrow) { o.g = d.days - d.regrow; o.c = false; o.r = 0; }
   else if (d.type === 'egg') { o.e = false; o.c = false; }
@@ -443,7 +454,7 @@ const allPlots = () => [S.plots, S.alt.plots];
 function workerRun() {
   if (!S.workers) return '';
   const wage = S.workers * WAGE; if (S.money < wage) return '👷 gaji tak cukup, pekerja tak kerja';
-  S.money -= wage; let cap = S.workers * (6 + 4 * (S.skill || 0)), h = 0, c = 0;
+  S.money -= wage; let cap = (S.workers ? 9999 : 0), h = 0, c = 0;
   const got = {};
   for (const PL of allPlots()) for (const key of Object.keys(PL)) { if (cap <= 0) break; const o = PL[key]; if (o && isReady(o)) { const nm = DEF[o.k].out, q = harvestPlot(key, o, PL); got[nm] = (got[nm] || 0) + q; cap--; h++; } }
   for (const PL of allPlots()) for (const key of Object.keys(PL)) { if (cap <= 0) break; const o = PL[key]; if (!o || !needsCare(o)) continue; const d = DEF[o.k]; if (d.care === 'makan') { if (S.money < d.feed) continue; S.money -= d.feed; } o.c = true; cap--; c++; }
@@ -451,7 +462,7 @@ function workerRun() {
   
 return `👷 tuai ${h}, jaga ${c} (gaji RM${wage})`;
 }
-function bossLeft() { if (S.bday !== S.day) { S.bday = S.day; S.bused = 0; S.bwork = false; } return Math.max(0, S.workers * (6 + 4 * (S.skill || 0)) - S.bused); }
+function bossLeft() { if (S.bday !== S.day) { S.bday = S.day; S.bused = 0; S.bwork = false; } return Math.max(0, (S.workers ? 9999 : 0) - S.bused); }
 const emptyTiles = z => T.flat().filter(t => t.zone === z && !plot(t));
 const bossCount = (k, z) => Math.min(emptyTiles(z).length, bossLeft(), Math.floor(S.money / DEF[k].cost));
 function bossHtml() {
@@ -469,10 +480,10 @@ function bossPlant(k, z) {
   toast('👷 Siap tanam ' + list.length + ' petak ' + d.n); save(); checkGoals(); drawSheet();
 }
 function bossWork() {
-  bossLeft(); if (S.bwork) return; let cap = S.workers * (6 + 4 * (S.skill || 0)), h = 0, c = 0;
+  bossLeft(); if (S.bwork) return; let cap = (S.workers ? 9999 : 0), h = 0, c = 0;
   Object.keys(S.plots).forEach(key => { const o = S.plots[key]; if (cap > 0 && isReady(o)) { harvestPlot(key, o); cap--; h++; } });
   Object.values(S.plots).forEach(o => { if (cap <= 0 || !needsCare(o)) return; const d = DEF[o.k]; if (d.care === 'makan') { if (S.money < d.feed) return; S.money -= d.feed; } o.c = true; cap--; c++; });
-  if (h + c) S.bwork = true;
+  if (h + c) 
   toast('👷 Tuai ' + h + ', jaga ' + c + ' petak'); save(); checkGoals(); drawSheet();
 }
 
@@ -482,7 +493,7 @@ function teamRun() {
   S.money -= wage; let h = 0, c = 0, n = 0, sale = 0;
   const worlds = [[S.plots, S.unlocked, S.w, false]]; if (S.w2) worlds.push([S.alt.plots, S.alt.unlocked, S.w ^ 1, true]);
   worlds.forEach(([PL, open, w, away]) => {
-    let cap = S.workers * (6 + 4 * (S.skill || 0));
+    let cap = (S.workers ? 9999 : 0);
     const put = (key, k) => { const d = DEF[k]; if (S.money < d.cost) return; S.money -= d.cost; PL[key] = { k, g: 0, c: true, r: 0, e: false, w }; n++; };
     Object.keys(PL).forEach(key => { const o = PL[key]; if (cap <= 0 || !isReady(o)) return; const k = o.k, d = DEF[k], q = harvestPlot(key, o, PL); cap--; h++;
       if (away) { S.inv[d.out] -= q; S.stats.sold += q; sale += q * price(d.out); }
@@ -507,7 +518,7 @@ function bigHtml() {
   return '<div class="cust"><b>📦 ' + b.name + '</b> (sebelum habis Hari ' + b.due + ')<br>' + b.want.map(([k, q]) => ITEMS[k].e + ' ' + ITEMS[k].n + ' ' + (S.inv[k] || 0) + '/' + q).join('<br>') + '<button class="btn gold wide" data-do="big" ' + (bigOk(b) ? '' : 'disabled') + '>Hantar, dapat RM' + b.pay + '</button></div>';
 }
 function bigSend() { const b = bigNow(); if (!bigOk(b)) return; b.want.forEach(([k, q]) => S.inv[k] -= q); S.money = r1(S.money + b.pay); b.done = true; toast('📦 +RM' + b.pay); save(); checkGoals(); drawSheet(); }
-function skillHtml() { const l = S.skill || 0; return '<p><b>Kemahiran pekerja: tahap ' + l + '/3</b> (' + (6 + 4 * l) + ' petak seorang)</p>' + (l < 3 ? '<button class="btn gold wide" data-do="skill" ' + (S.money >= 1000 * (l + 1) ? '' : 'disabled') + '>Latih semua pekerja RM' + 1000 * (l + 1) + '</button>' : ''); }
+function skillHtml() { const l = S.skill || 0; return '<p><b>Kemahiran pekerja: tahap ' + l + '/3</b> (hasil +' + l + ' setiap tuaian)</p>' + (l < 3 ? '<button class="btn gold wide" data-do="skill" ' + (S.money >= 1000 * (l + 1) ? '' : 'disabled') + '>Latih semua pekerja RM' + 1000 * (l + 1) + '</button>' : ''); }
 function skillUp() { const l = S.skill || 0, c = 1000 * (l + 1); if (l >= 3 || S.money < c) return; S.money -= c; S.skill = l + 1; save(); hud(); drawSheet(); }
 function ambience() {
   for (let i = 0; i < 6; i++) { const [x, y] = P(2 + i * 2.3 + Math.sin(tm * .7 + i) * 1.2, 3 + (i * 5) % 9 + Math.cos(tm * .5 + i), 22), f = 1 + Math.abs(Math.sin(tm * 9 + i)) * 3, col = ['#ff7b9c', '#ffd24a', '#b58cf0'][i % 3]; if (DK < .2) { ell(x - f / 2, y, f, 2.5, col); ell(x + f / 2, y, f, 2.5, col); } }
@@ -526,12 +537,18 @@ function scenery() {
     ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x, y - h * 2, x + w, y); ctx.fillStyle = '#4c8a45'; ctx.fill();
   });
   for (let s = -30; s < 44; s += 2) for (let gx = -16; gx < 34; gx += 2) {
-    const gy = s - gx; if (gy < -18 || gy > 12 || (gx > -2 && gx < 17 && gy > -2)) continue;
+    const gy = s - gx; if (gy < -18 || gy > 12 || (gx > -2 && gx < 25 && gy > -2)) continue;
     const [x, y] = P(gx + rnd(gx, gy, 41), gy + rnd(gx, gy, 42)), sx = x * cam.s + cam.x, sy = y * cam.s + cam.y;
     if (sx < -40 || sx > VW + 40 || sy < -40 || sy > VH + 40 || rnd(gx, gy, 43) < .25) continue;
     line(x, y, x, y - 10, '#6b4a2c', 3); ell(x, y - 17, 12, 11, '#2f7a3b'); ell(x - 3, y - 21, 7, 6, '#418f49');
   }
 }
+
+let bite = 0, cast = null;
+function fishHtml() { return '<p>Baling kail, tunggu ikan makan umpan, kemudian cepat tekan Tarik. Setiap balingan ⚡1.</p><p id="fishMsg" style="font-weight:800;font-size:18px">Sedia</p><button class="btn wide" data-do="cast">🎣 Baling kail</button><button class="btn gold wide" data-do="pull">Tarik!</button>'; }
+const say = t => { const e = $('fishMsg'); if (e) e.textContent = t; };
+function castLine() { if (!useEnergy(1)) return; clearTimeout(cast); bite = 0; hud(); say('Menunggu...'); cast = setTimeout(() => { bite = Date.now(); say('❗ Ikan makan umpan!'); }, 2000 + Math.random() * 4000); }
+function pullLine() { clearTimeout(cast); const ok = bite && Date.now() - bite < 1500; bite = 0; if (!ok) return say('Terlepas. Cuba lagi.'); const k = Math.random() < .25 ? 'siakap' : 'kembung'; S.inv[k] = (S.inv[k] || 0) + 1; save(); say('Dapat ' + ITEMS[k].e + ' ' + ITEMS[k].n + '!'); }
 
 function sleep(auto) {
   S.report = '';
@@ -540,7 +557,7 @@ function sleep(auto) {
   const night = [];
   allPlots().forEach(PL => Object.keys(PL).forEach(key => {
     const o = PL[key], d = DEF[o.k], was = isReady(o);
-    if (!d.care || o.c) { if (o.g < d.days) o.g++; else if (d.type === 'egg') o.e = true; }
+    if (!d.care || o.c) { if (o.g < d.days) o.g = Math.min(d.days, o.g + (S.subur && d.type !== 'meat' ? 2 : 1)); else if (d.type === 'egg') o.e = true; }
     if (was && d.type !== 'egg' && d.type !== 'meat') {
       o.r = (o.r || 0) + 1;
       if (o.r >= 4) {
@@ -725,6 +742,8 @@ if (k === 'pekerja') h += bossHtml();
 if (k === 'pekerja') h = skillHtml() + h;
   if (k === 'laporan' || k === 'pasar') h = bigHtml() + h;
   
+if (k === 'pancing') { title = '🎣 Memancing'; h = fishHtml(); }
+  
 const keep = $('shBody').scrollTop;
   $('shTitle').textContent = title; $('shBody').innerHTML = h; $('shBody').scrollTop = lastK === k ? keep : 0; lastK = k;
   $('sheet').classList.add('open'); $('shade').classList.add('on'); paused = true;
@@ -737,6 +756,9 @@ $('shBody').addEventListener('click', e => {
     
 case 'big': bigSend(); break;
     case 'skill': skillUp(); break;
+    
+case 'cast': castLine(); break;
+    case 'pull': pullLine(); break;
     
 case 'plant': doPlant(cur.arg, d.k); break;
     case 'remove': { const t = T[+d.y][+d.x], o = plot(t); if (o) { const df = DEF[o.k]; if (df.type !== 'crop' && df.type !== 'tree') S.money += Math.floor(df.cost * .5); delete S.plots[plotKey(t)]; } save(); closeSheet(); hud(); break; }
@@ -815,7 +837,8 @@ function onTap(sx, sy) {
   else if (!t || !t.zone) { const b = tileAt(w.x, w.y + 26); if (b && (b.bld || b.deco === 'kelapa')) t = b; }
   if (!t) return;
   if (t.bld) { const b = t.bld; walkAdjacent(b, () => { if (b === 'home') show('sleep'); else show(b); }); return; }
-  if (t.g === 'w' || t.deco === 'kelapa') return;
+  if (t.g === 'w') return show('pancing');
+  if (t.deco === 'kelapa') return;
   if (t.zone) { if (!S.unlocked[t.zone]) { show('unlock', t.zone); return; } walkTo(t.x, t.y, () => act(t)); return; }
   walkTo(t.x, t.y, null);
 }
@@ -1020,7 +1043,11 @@ function drawPlot(t, o) {
     case 'sawit': drawSawit(cx, cy, f, ready); break;
     case 'ayam': drawAyam(cx, cy, f, o, seed); break; case 'kambing': drawKambing(cx, cy, f, seed); break; case 'ikan': drawIkan(cx, cy, f, seed); break;
   }
-  const hgt = d.type === 'tree' ? 78 : d.type === 'crop' ? 44 : 36;
+  if (o.k === 'nenas') { drawKeledek(cx, cy, f, false); if (f > .6) ell(cx, cy - 10, 5, 8, '#e8b52a'); }
+  if (o.k === 'jagung') drawBendi(cx, cy, f, ready);
+  if (o.k === 'mangga' || o.k === 'ciku' || o.k === 'manggis') drawLimau(cx, cy, f, ready, { mangga: '#f2c230', ciku: '#9a6a3a', manggis: '#6a2a6a' }[o.k]);
+  
+const hgt = d.type === 'tree' ? 78 : d.type === 'crop' ? 44 : 36;
   if (ready) indicators.push([cx, cy - hgt, ITEMS[d.out].e, true]); else if (needsCare(o)) indicators.push([cx, cy - hgt + 6, d.care === 'siram' ? '💧' : '🍚', false]);
 }
 function drawDeco(t) {
