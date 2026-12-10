@@ -48,6 +48,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#173d33;font-family:sy
 button{touch-action:manipulation}
 #shBody{min-height:0}
 #sheet{max-height:85vh}
+input{user-select:text;-webkit-user-select:text}
 </style>
 </head>
 <body>
@@ -66,7 +67,8 @@ button{touch-action:manipulation}
   <button data-a="mini">🎯<span>Kerja</span></button>
   <button data-a="stor">🎒<span>Stor</span></button>
   <button data-a="tidur">😴<span>Tidur</span></button>
-  <button data-a="help">❓<span>Bantuan</span></button>
+    <button data-a="online">🏆<span>Online</span></button>
+<button data-a="help">❓<span>Bantuan</span></button>
 </div>
 <div id="toast"></div>
 <div id="shade"></div>
@@ -550,6 +552,36 @@ const say = t => { const e = $('fishMsg'); if (e) e.textContent = t; };
 function castLine() { if (!useEnergy(1)) return; clearTimeout(cast); bite = 0; hud(); say('Menunggu...'); cast = setTimeout(() => { bite = Date.now(); say('❗ Ikan makan umpan!'); }, 2000 + Math.random() * 4000); }
 function pullLine() { clearTimeout(cast); const ok = bite && Date.now() - bite < 1500; bite = 0; if (!ok) return say('Terlepas. Cuba lagi.'); const k = Math.random() < .25 ? 'siakap' : 'kembung'; S.inv[k] = (S.inv[k] || 0) + 1; save(); say('Dapat ' + ITEMS[k].e + ' ' + ITEMS[k].n + '!'); }
 
+const FB = { apiKey: 'AIzaSyAZugXw3AK76QdBCEXsdKwMG6BVq0jg6pA', authDomain: 'kebun-kampung.firebaseapp.com', projectId: 'kebun-kampung', storageBucket: 'kebun-kampung.firebasestorage.app', messagingSenderId: '565549190045', appId: '1:565549190045:web:1029dd18a25b7890913d74' };
+let fbReady = null, friends = [];
+function fbStart() {
+  const url = n => 'https://www.gstatic.com/firebasejs/10.14.1/firebase-' + n + '.js';
+  if (!fbReady) fbReady = Promise.all([import(url('app')), import(url('auth')), import(url('firestore'))]).then(async ([a, au, f]) => {
+    const app = a.initializeApp(FB), auth = au.getAuth(app), cred = await au.signInAnonymously(auth);
+    return { f, db: f.getFirestore(app), uid: cred.user.uid };
+  }).catch(e => { fbReady = null; throw e; });
+  return fbReady;
+}
+const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+function onlineHtml() { return '<p>Nama pemain (jangan guna nama penuh atau nombor telefon).</p><input id="nama" maxlength="16" value="' + esc(S.nama || '') + '" style="width:100%;padding:10px;font-size:16px;border-radius:10px;border:2px solid #2f7d5f"><button class="btn gold wide" data-do="sync">Hantar skor & lihat ranking</button><div id="rank"></div>'; }
+const rankBox = h => { const e = $('rank'); if (e) e.innerHTML = h; };
+async function sync() {
+  const nama = $('nama').value.trim().slice(0, 16); if (!nama) return toast('Isi nama dulu');
+  S.nama = nama; save(); rankBox('<p>Menyambung...</p>');
+  try {
+    const { f, db, uid } = await fbStart(), kebun = {};
+    [S.plots, S.alt.plots].forEach(PL => Object.values(PL).forEach(o => kebun[o.k] = (kebun[o.k] || 0) + 1));
+    await f.setDoc(f.doc(db, 'pemain', uid), { nama, duit: Math.floor(S.money), hari: S.day, kebun });
+    const snap = await f.getDocs(f.query(f.collection(db, 'pemain'), f.orderBy('duit', 'desc'), f.limit(20)));
+    friends = snap.docs.map(d => d.data());
+    rankBox(friends.map((p, i) => '<div class="row"><div class="ic">' + (i + 1) + '</div><div class="tx"><b>' + esc(p.nama) + '</b><small>RM' + Number(p.duit) + ' · Hari ' + Number(p.hari) + '</small></div><button class="btn" data-do="visit" data-i="' + i + '">Lawat</button></div>').join(''));
+  } catch (e) { rankBox('<p>Gagal sambung: ' + esc(e.code || e.message) + '</p>'); }
+}
+function visit(i) {
+  const p = friends[i]; if (!p) return;
+  rankBox('<p><b>Kebun ' + esc(p.nama) + '</b></p>' + Object.entries(p.kebun || {}).filter(([k]) => DEF[k]).map(([k, n]) => '<div class="row"><div class="ic">' + DEF[k].e + '</div><div class="tx">' + DEF[k].n + '</div><b>× ' + Number(n) + '</b></div>').join('') + '<button class="btn wide" data-do="sync">Balik ke ranking</button>');
+}
+
 function sleep(auto) {
   S.report = '';
   const wkMsg = teamRun(), dvMsg = driverRun();
@@ -744,6 +776,8 @@ if (k === 'pekerja') h = skillHtml() + h;
   
 if (k === 'pancing') { title = '🎣 Memancing'; h = fishHtml(); }
   
+if (k === 'online') { title = '🏆 Kawan & Ranking'; h = onlineHtml(); }
+  
 const keep = $('shBody').scrollTop;
   $('shTitle').textContent = title; $('shBody').innerHTML = h; $('shBody').scrollTop = lastK === k ? keep : 0; lastK = k;
   $('sheet').classList.add('open'); $('shade').classList.add('on'); paused = true;
@@ -759,6 +793,9 @@ case 'big': bigSend(); break;
     
 case 'cast': castLine(); break;
     case 'pull': pullLine(); break;
+    
+case 'sync': sync(); break;
+    case 'visit': visit(+d.i); break;
     
 case 'plant': doPlant(cur.arg, d.k); break;
     case 'remove': { const t = T[+d.y][+d.x], o = plot(t); if (o) { const df = DEF[o.k]; if (df.type !== 'crop' && df.type !== 'tree') S.money += Math.floor(df.cost * .5); delete S.plots[plotKey(t)]; } save(); closeSheet(); hud(); break; }
