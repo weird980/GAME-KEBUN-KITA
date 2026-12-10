@@ -516,6 +516,23 @@ function ambience() {
   if (DK > .22) ['home', 'kedai', 'kilang'].forEach(k => { const b = BLD[k], [x, y] = P(b.gx + b.w / 2, b.gy + b.d, 20); ell(x, y, 26, 18, 'rgba(255,210,90,.3)'); });
 }
 
+function scenery() {
+  const A = -45, B = 60;
+  poly([P(A, A), P(B, A), P(B, 13), P(A, 13)], '#5e9e47');
+  poly([P(A, 13), P(B, 13), P(B, 14), P(A, 14)], '#e8d7a2');
+  poly([P(A, 14), P(B, 14), P(B, B), P(A, B)], '#359fbd');
+  [[-6, -6, 170, 90], [3, -9, 130, 70], [-10, 3, 140, 75], [12, -11, 160, 80]].forEach(([gx, gy, w, h]) => {
+    const [x, y] = P(gx, gy);
+    ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x, y - h * 2, x + w, y); ctx.fillStyle = '#4c8a45'; ctx.fill();
+  });
+  for (let s = -30; s < 44; s += 2) for (let gx = -16; gx < 34; gx += 2) {
+    const gy = s - gx; if (gy < -18 || gy > 12 || (gx > -2 && gx < 17 && gy > -2)) continue;
+    const [x, y] = P(gx + rnd(gx, gy, 41), gy + rnd(gx, gy, 42)), sx = x * cam.s + cam.x, sy = y * cam.s + cam.y;
+    if (sx < -40 || sx > VW + 40 || sy < -40 || sy > VH + 40 || rnd(gx, gy, 43) < .25) continue;
+    line(x, y, x, y - 10, '#6b4a2c', 3); ell(x, y - 17, 12, 11, '#2f7a3b'); ell(x - 3, y - 21, 7, 6, '#418f49');
+  }
+}
+
 function sleep(auto) {
   S.report = '';
   const wkMsg = teamRun(), dvMsg = driverRun();
@@ -1113,7 +1130,7 @@ function render() {
   g.addColorStop(0, mix('#7ccfee', '#0e1b3d', kk)); g.addColorStop(.6, mix('#cdeedd', '#1c3550', kk)); g.addColorStop(1, mix('#8fd6c4', '#16403f', kk));
   ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
   ctx.setTransform(DPR * cam.s, 0, 0, DPR * cam.s, DPR * cam.x, DPR * cam.y);
-  cliffs();
+  scenery();
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) drawGround(T[y][x]);
   const items = [], done = {};
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
