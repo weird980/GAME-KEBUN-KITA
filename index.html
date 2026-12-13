@@ -181,6 +181,8 @@ Object.assign(DEF, {
   udang: { n: 'Udang Galah', e: '🦐', zone: ['kolam'], cost: 20, days: 9, out: 'udang', yld: 4, type: 'fish', care: 'makan', feed: 2 }
 });
 
+Object.assign(ZONES.reban, { y: 6, h: 4 }); Object.assign(ZONES.kandang, { x: 3, y: 6, w: 3, h: 4 }); Object.assign(ZONES.kolam, { y: 6, h: 4 });
+
 ZONES.baru = { n: 'Tanah Nenas & Jagung', cost: 3000, x: 17, y: 1, w: 6, h: 4 };
 ZONES.mangga = { n: 'Dusun Harum Manis', cost: 8000, x: 17, y: 6, w: 6, h: 4 };
 FENCE.baru = FENCE.mangga = { rail: '#c8a272', post: '#7a5430' };
@@ -297,7 +299,7 @@ function zoomAt(sx, sy, ns) {
 }
 function clampCam() {
   const cx = ((BX0 + BX1) / 2) * cam.s + cam.x, cy = ((BY0 + BY1) / 2) * cam.s + cam.y;
-  cam.x += clamp(cx, VW * .15, VW * .85) - cx; cam.y += clamp(cy, VH * .2, VH * .75) - cy;
+  const cl = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi); cam.x = cl(cam.x, VW * .9 - BX1 * cam.s, VW * .1 - BX0 * cam.s); cam.y = cl(cam.y, VH * .9 - BY1 * cam.s, VH * .1 - BY0 * cam.s);
 }
 const toWorld = (sx, sy) => ({ x: (sx - cam.x) / cam.s, y: (sy - cam.y) / cam.s });
 
@@ -752,7 +754,7 @@ function drawSheet() {
     }).join('');
   } else if (k === 'info') {
     const o = plot(arg), d = DEF[o.k]; title = d.e + ' ' + d.n; const left = Math.max(0, d.days - o.g);
-    const st = o.g < d.days ? `Lagi ${left} hari lagi ${d.type === 'egg' ? 'dewasa' : d.type === 'tree' ? 'berbuah' : 'masak'}` : (d.type === 'egg' ? 'Bertelur esok pagi' : 'Siap');
+    const st = o.g < d.days ? left + ' hari lagi ' + ({ egg: 'dewasa', tree: 'berbuah', fish: 'boleh ditangkap', meat: 'boleh dijual' }[d.type] || 'boleh dituai') : (d.type === 'egg' ? 'Bertelur esok pagi' : ({ tree: 'Sedia dipetik', fish: 'Sedia ditangkap', meat: 'Sedia dijual' }[d.type] || 'Sedia dituai'));
     const care = d.care ? (o.c ? (d.care === 'siram' ? '💧 Sudah disiram hari ini' : '🍚 Sudah diberi makan hari ini') : '⚠️ Belum dijaga hari ini') : '🌳 Tak perlu dijaga';
     h = `<div class="row"><div class="tx">${st}<small>${care}</small></div></div>` +
       `<button class="btn red wide" data-do="remove" data-x="${arg.x}" data-y="${arg.y}">${d.type === 'crop' || d.type === 'tree' ? 'Cabut tanaman' : 'Jual haiwan (RM' + Math.floor(d.cost * .5) + ')'}</button>`;
@@ -1397,20 +1399,41 @@ function fvRender(dt) {
   poly([[0, jy], [jx, jy], [jx, jy + 14], [0, jy + 14]], '#c29a5e'); poly([[0, jy + 14], [jx, jy + 14], [jx, jy + 22], [0, jy + 22]], '#7a5a30');
   for (let x = 20; x < jx; x += 34) line(x, jy, x, jy + 14, 'rgba(0,0,0,.25)', 1.5);
   ctx.save(); ctx.translate(jx - 64, jy); ctx.scale(3, 3); person(0, 0, PLAYER_LOOK, 1, false); ctx.restore();
-  const hx = jx - 50, hy = jy - 48, tx = hx + w * .3, ty = hy - h * .13 + (st === 'reel' ? 14 + Math.sin(tm * 14) * 5 : st === 'bite' ? 6 : 0);
+  const hx = jx - 50, hy = jy - 48, tx = hx + w * .3, ty = hy - h * .13 + (st === 'reel' ? 14 + Math.sin(tm * 14) * 5 : st === 'sentap' ? 26 : st === 'bite' ? 6 : 0);
   ctx.strokeStyle = '#5a3a1c'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(hx - 14, hy + 12); ctx.quadraticCurveTo((hx + tx) / 2, (hy + ty) / 2 - 10, tx, ty); ctx.stroke();
   let fx = tx, fy = ty + 70, show = false; const tgt = w * .74, hk = sy + h * .26;
   if (st === 'cast') { const u = Math.min(1, FV.t / .9); fx = lerp(tx, tgt, u); fy = lerp(ty, sy + 6, u) - Math.sin(u * Math.PI) * h * .14; show = true; }
-  else if (st === 'wait' || st === 'bite' || st === 'reel') { fx = lerp(tgt, jx + 30, st === 'reel' ? FV.p : 0); fy = sy + 5 + (st === 'wait' ? Math.sin(tm * 3) * 2 : st === 'bite' ? 7 + Math.sin(tm * 30) * 3 : Math.sin(tm * 12) * 2); show = true; }
+  else if (st === 'wait' || st === 'bite' || st === 'reel' || st === 'sentap') { fx = lerp(tgt, jx + 30, st === 'reel' ? FV.p : st === 'sentap' ? 1 : 0); fy = sy + 5 + (st === 'wait' ? Math.sin(tm * 3) * 2 : st === 'bite' ? 7 + Math.sin(tm * 30) * 3 : Math.sin(tm * 12) * 2); show = true; }
   line(tx, ty, fx, fy, 'rgba(255,255,255,.7)', 1);
   if (show) {
     if (st !== 'cast') { line(fx, fy, fx, hk, 'rgba(255,255,255,.45)', 1); ell(fx, hk, 3, 3, '#ccc'); }
     ell(fx, fy - 3, 5, 5, '#e8453c'); ell(fx, fy - 6, 3, 2, '#fff');
     if (st !== 'cast' && FV.fish && !FV.fish.junk) { const f = FV.fish, sc = clamp(.6 + f.cm / 70, .7, 2.3), col = f.cls === 'G' ? '#ff8a5c' : f.cls === 'B' ? '#e6c565' : '#b8c7d1'; fvFish(st === 'wait' ? fx + (FV.w / FV.w0) * w * .25 : fx + Math.sin(tm * 28) * (st === 'reel' ? 5 : 2), hk, sc, col, -1); }
   }
-  if (st === 'reel') { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(w * .15, 112, w * .7, 16); ctx.fillStyle = FV.p < .3 ? '#e0453a' : '#ffd24a'; ctx.fillRect(w * .15, 112, w * .7 * FV.p, 16); }
+  if (st === 'reel' || st === 'sentap') { const bw = w * .5, bx0 = w * .25, by0 = sy + 24; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(bx0, by0, bw, 12); ctx.fillStyle = st === 'sentap' ? '#6be06b' : FV.p < .3 ? '#e0453a' : '#ffd24a'; ctx.fillRect(bx0, by0, bw * FV.p, 12); }
+  if (st === 'sentap') { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold ' + Math.round(30 + Math.sin(tm * 14) * 4) + 'px system-ui'; ctx.lineWidth = 5; ctx.strokeStyle = '#000'; ctx.strokeText('SENTAP!', w * .6, sy + h * .12); ctx.fillStyle = '#ffd24a'; ctx.fillText('SENTAP!', w * .6, sy + h * .12); }
+  if (st === 'land' && FV.fish) { const u = Math.min(1, FV.t / 1.1), f = FV.fish, sc = clamp(.6 + f.cm / 70, .7, 2.3), col = f.cls === 'G' ? '#ff8a5c' : f.cls === 'B' ? '#e6c565' : '#b8c7d1', x0 = jx + 30, x1 = jx - 30, y1 = jy - 10; ctx.save(); ctx.translate(lerp(x0, x1, u), lerp(hk, y1, u) - Math.sin(u * Math.PI) * h * .35); ctx.rotate(u * 9); fvFish(0, 0, sc, col, -1); ctx.restore(); if (u < .4) for (let i = 0; i < 6; i++) ell(x0 + (i - 2.5) * 8, sy + 3 - Math.sin(u * 8 + i) * 12 * (1 - u), 2.5, 2.5, 'rgba(255,255,255,.8)'); }
   if (DK > .01) { ctx.fillStyle = `rgba(14,24,70,${DK * .45})`; ctx.fillRect(0, 0, w, h); }
   if (FV.flash > 0) { ctx.globalAlpha = Math.min(1, FV.flash); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(w * .1, h * .2, w * .8, h * .2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '56px serif'; ctx.fillText(ITEMS[FV.last].e, w / 2, h * .28); ctx.font = 'bold 18px system-ui'; ctx.fillStyle = '#fff'; ctx.fillText(ITEMS[FV.last].n + ' · ' + FV.cm + ' cm · ' + FV.kg + ' kg', w / 2, h * .36); ctx.globalAlpha = 1; }
+}
+
+/* v9 */
+function fvSet(s) { FV.st = s; FV.t = 0; $('fvc').disabled = !(s === 'idle' || s === 'done'); $('fvp').disabled = !['wait', 'bite', 'reel', 'sentap'].includes(s); $('fvp').textContent = s === 'sentap' ? '💥 SENTAP!' : 'TARIK!'; }
+function fvPull() {
+  if (FV.st === 'wait') { fvSet('done'); fvSay('Terlalu awal, ikan lari. Cuba lagi.'); return; }
+  if (FV.st === 'bite') { if (FV.fish.junk) { fvSet('done'); fvSay('Dapat selipar buruk 🩴 Haha.'); return; } fvSet('reel'); FV.p = .4; FV.fish.str *= .45; fvSay('Tarik laju-laju! Penuhkan bar.'); return; }
+  if (FV.st === 'reel') { FV.p = Math.min(1, FV.p + .12); return; }
+  if (FV.st === 'sentap') { fvSet('land'); fvSay('Ikan naik ke darat!'); }
+}
+function fvStep(dt) {
+  FV.t += dt; const st = FV.st;
+  if (st === 'cast' && FV.t > .9) { fvSet('wait'); FV.fish = fvPick(); FV.w0 = FV.w = 2 + Math.random() * 4.5; fvSay('Tunggu ikan makan umpan...'); }
+  else if (st === 'wait') { FV.w -= dt; if (FV.w <= 0) { fvSet('bite'); fvSay('❗ Ikan makan umpan! TARIK sekarang!'); } }
+  else if (st === 'bite' && FV.t > 2.5) { fvSet('done'); fvSay('Terlepas... Baling lagi.'); }
+  else if (st === 'reel') { FV.p -= dt * FV.fish.str; if (FV.p >= 1) { fvSet('sentap'); fvSay('💥 Bar penuh! SENTAP joran sekarang!'); } else if (FV.p <= 0) { fvSet('done'); fvSay('Ikan terlepas. Cuba lagi.'); } }
+  else if (st === 'sentap' && FV.t > 3) { fvSet('done'); fvSay('Lambat sentap, ikan terlepas. Cuba lagi.'); }
+  else if (st === 'land' && FV.t > 1.1) fvCatch();
+  if (FV.flash > 0) FV.flash -= dt;
 }
 
 /* ================= LOOP ================= */
