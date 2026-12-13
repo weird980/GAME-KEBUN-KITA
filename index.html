@@ -66,7 +66,9 @@ input{user-select:text;-webkit-user-select:text}
   <button data-a="pekerja">👷<span>Pekerja</span></button>
   <button data-a="mini">🎯<span>Kerja</span></button>
   <button data-a="stor">🎒<span>Stor</span></button>
-  <button data-a="tidur">😴<span>Tidur</span></button>
+  <button data-a="ternak">🐄<span>Ternak</span></button>
+  
+<button data-a="tidur">😴<span>Tidur</span></button>
     <button data-a="online">🏆<span>Online</span></button>
 <button data-a="help">❓<span>Bantuan</span></button>
 </div>
@@ -167,6 +169,18 @@ const RECIPES = [
 const EXTRA = [['nenas','Nenas','🍍',12,'crop','baru',8,6,3],['jagung','Jagung','🌽',8,'crop','baru',5,5,4],['mangga','Harum Manis','🥭',28,'tree','mangga',180,12,8],['ciku','Ciku','🥔',16,'tree','mangga',90,10,8],['manggis','Manggis','🍇',22,'tree','mangga',130,12,8]];
 EXTRA.forEach(([k, n, e, p, type, zone, cost, days, yld]) => { ITEMS[k] = { n, e, p }; DEF[k] = { n, e, zone: [zone], cost, days, out: k, yld, type }; if (type === 'crop') DEF[k].care = 'siram'; else DEF[k].regrow = 6; });
 ITEMS.siakap = { n: 'Ikan siakap', e: '🐡', p: 35 }; ITEMS.kembung = { n: 'Ikan kembung', e: '🦈', p: 12 }; ITEMS.selar = { n: 'Ikan selar', e: '🐟', p: 18 }; ITEMS.ketam = { n: 'Ketam', e: '🦀', p: 55 };
+const SEA = [['kembung','Ikan kembung','🐟',12,15,25,30],['selar','Ikan selar','🐟',18,18,32,26],['siakap','Ikan siakap','🐡',35,35,85,12],['tenggiri','Ikan tenggiri','🐟',45,40,95,9],['kerapu','Ikan kerapu','🐠',60,30,75,8],['jenahak','Ikan jenahak','🐠',50,28,60,8],['pari','Ikan pari','🦈',70,50,120,4],['sotong','Sotong','🦑',30,15,35,10],['udanglaut','Udang laut','🦐',25,8,20,10],['ketam','Ketam','🦀',55,12,25,6]];
+SEA.forEach(([k, n, e, p]) => { ITEMS[k] = { n, e, p }; ITEMS[k + 'B'] = { n: n + ' besar', e, p: Math.round(p * 2.2) }; ITEMS[k + 'G'] = { n: n + ' gergasi', e, p: Math.round(p * 5) }; });
+Object.assign(ITEMS, { telurit: { n: 'Telur itik', e: '🥚', p: 4 }, arnab: { n: 'Arnab', e: '🐇', p: 150 }, lembu: { n: 'Lembu', e: '🐄', p: 1100 }, biri: { n: 'Biri', e: '🐑', p: 340 }, tilapia: { n: 'Ikan tilapia', e: '🐠', p: 9 }, udang: { n: 'Udang galah', e: '🦐', p: 40 } });
+Object.assign(DEF, {
+  itik: { n: 'Itik', e: '🦆', zone: ['reban'], cost: 35, days: 5, out: 'telurit', yld: 2, type: 'egg', care: 'makan', feed: 1 },
+  arnab: { n: 'Arnab', e: '🐇', zone: ['reban'], cost: 60, days: 7, out: 'arnab', yld: 1, type: 'meat', care: 'makan', feed: 1 },
+  lembu: { n: 'Lembu', e: '🐄', zone: ['kandang'], cost: 450, days: 16, out: 'lembu', yld: 1, type: 'meat', care: 'makan', feed: 4 },
+  biri: { n: 'Biri', e: '🐑', zone: ['kandang'], cost: 150, days: 11, out: 'biri', yld: 1, type: 'meat', care: 'makan', feed: 2 },
+  tilapia: { n: 'Ikan Tilapia', e: '🐠', zone: ['kolam'], cost: 8, days: 5, out: 'tilapia', yld: 5, type: 'fish', care: 'makan', feed: 1 },
+  udang: { n: 'Udang Galah', e: '🦐', zone: ['kolam'], cost: 20, days: 9, out: 'udang', yld: 4, type: 'fish', care: 'makan', feed: 2 }
+});
+
 ZONES.baru = { n: 'Tanah Nenas & Jagung', cost: 3000, x: 17, y: 1, w: 6, h: 4 };
 ZONES.mangga = { n: 'Dusun Harum Manis', cost: 8000, x: 17, y: 6, w: 6, h: 4 };
 FENCE.baru = FENCE.mangga = { rail: '#c8a272', post: '#7a5430' };
@@ -676,7 +690,7 @@ function mgEnd() {
 
 /* ================= UI ================= */
 let cur = null;
-function show(k, arg) { cur = { k, arg }; drawSheet(); }
+function show(k, arg) { if (k === 'pancing') return openFish(); cur = { k, arg }; drawSheet(); }
 function closeSheet() { cur = null; lastK = null; if (MG) { clearInterval(MG.iv); MG = null; } $('sheet').classList.remove('open'); $('shade').classList.remove('on'); paused = false; }
 function counterHtml() {
   const sh = S.shop;
@@ -813,6 +827,7 @@ if (k === 'pekerja') h = skillHtml() + h;
   
 if (k === 'pancing') { title = '🎣 Memancing'; h = fishHtml(); }
   if (k === 'wakaf') { title = '🛖 Wakaf Kampung'; h = wakafHtml(); }
+  if (k === 'ternak') { title = '🐄 Ternakan'; h = ternakHtml(); }
   
 if (k === 'online') { title = '🏆 Kawan & Ranking'; h = onlineHtml(); }
   
@@ -863,6 +878,9 @@ case 'plant': doPlant(cur.arg, d.k); break;
     case 'hantar': doTrip(); break;
     case 'buyw2': if (S.money >= 4000 && !S.w2) { S.money -= 4000; S.w2 = true; toast('🌄 Tanah Lembah Emas dibeli!'); save(); checkGoals(); drawSheet(); } break;
     case 'travel': travel(); break;
+    case 'tfeed': tFeed(d.z); break;
+    case 'tget': tGet(d.z); break;
+    case 'tbuy': tBuy(d.k); break;
   }
 });
 $('shX').addEventListener('click', () => { if (cur && cur.k === 'help') S.seen = true; closeSheet(); });
@@ -1122,7 +1140,9 @@ function drawPlot(t, o) {
     case 'sawit': drawSawit(cx, cy, f, ready); break;
     case 'ayam': drawAyam(cx, cy, f, o, seed); break; case 'kambing': drawKambing(cx, cy, f, seed); break; case 'ikan': drawIkan(cx, cy, f, seed); break;
   }
-  if (o.k === 'nenas') { drawKeledek(cx, cy, f, false); if (f > .6) ell(cx, cy - 10, 5, 8, '#e8b52a'); }
+    const AN = { itik: '🦆', arnab: '🐇', lembu: '🐄', biri: '🐑', tilapia: '🐠', udang: '🦐' };
+  if (AN[o.k]) { ctx.font = (14 + 12 * f) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(AN[o.k], cx + Math.sin(tm * .7 + seed) * 8, cy - 8 - Math.abs(Math.sin(tm * 2 + seed)) * 3); }
+if (o.k === 'nenas') { drawKeledek(cx, cy, f, false); if (f > .6) ell(cx, cy - 10, 5, 8, '#e8b52a'); }
   if (o.k === 'jagung') drawBendi(cx, cy, f, ready);
   if (o.k === 'mangga' || o.k === 'ciku' || o.k === 'manggis') drawLimau(cx, cy, f, ready, { mangga: '#f2c230', ciku: '#9a6a3a', manggis: '#6a2a6a' }[o.k]);
   
@@ -1302,6 +1322,97 @@ for (const f of floaters) { ctx.globalAlpha = clamp(1 - f.t / 1.4, 0, 1); ctx.fo
   }
 }
 
+/* ===== TERNAK ===== */
+const TZ = ['reban', 'kandang', 'kolam'];
+const inZ = z => Object.entries(S.plots).filter(([k]) => { const [x, y] = k.split(',').map(Number); return T[y][x].zone === z; });
+function ternakHtml() {
+  let h = '<p style="margin:0 0 6px">Urus semua ternakan di sini. Peta untuk tanaman sahaja.</p>';
+  TZ.forEach(z => {
+    const Z = ZONES[z];
+    if (!S.unlocked[z]) { h += `<div class="row"><div class="ic">🔒</div><div class="tx"><b>${Z.n}</b></div><button class="btn gold" data-do="unlock" data-z="${z}" ${S.money >= zc(z) ? '' : 'disabled'}>RM${zc(z)}</button></div>`; return; }
+    const L = inZ(z), rdy = L.filter(([, o]) => isReady(o)).length, hun = L.filter(([, o]) => needsCare(o)).length, free = emptyTiles(z).length;
+    h += `<div class="cust"><b>${Z.n}</b> · ${L.length}/${L.length + free}<br>${L.map(([, o]) => DEF[o.k].e).join(' ') || 'Kosong'}<br><small>Siap kutip: ${rdy} · Belum makan: ${hun}</small><div style="display:flex;gap:6px;margin-top:4px"><button class="btn" style="flex:1" data-do="tfeed" data-z="${z}" ${hun ? '' : 'disabled'}>🍚 Beri makan (⚡1)</button><button class="btn gold" style="flex:1" data-do="tget" data-z="${z}" ${rdy ? '' : 'disabled'}>Kutip (⚡1)</button></div>` +
+      Object.keys(DEF).filter(k => DEF[k].zone.includes(z)).map(k => `<button class="btn wide" style="margin-top:6px;padding:8px" data-do="tbuy" data-k="${k}" ${free && S.money >= DEF[k].cost ? '' : 'disabled'}>Beli ${DEF[k].e} ${DEF[k].n} RM${DEF[k].cost}</button>`).join('') + '</div>';
+  });
+  return h;
+}
+function tFeed(z) { const L = inZ(z).filter(([, o]) => needsCare(o)); if (!L.length || !useEnergy(1)) return; let n = 0; L.forEach(([, o]) => { const f = DEF[o.k].feed || 0; if (S.money >= f) { S.money = r1(S.money - f); o.c = true; n++; } }); toast('🍚 Beri makan ' + n + ' ekor'); save(); hud(); drawSheet(); }
+function tGet(z) { const L = inZ(z).filter(([, o]) => isReady(o)); if (!L.length || !useEnergy(1)) return; let n = 0; L.forEach(([k, o]) => { n += harvestPlot(k, o); }); toast('+' + n + ' hasil ternakan'); save(); checkGoals(); drawSheet(); }
+function tBuy(k) { const d = DEF[k], t = emptyTiles(d.zone[0])[0]; if (!t || S.money < d.cost || !useEnergy(1)) return; S.money -= d.cost; S.plots[plotKey(t)] = { k, g: 0, c: false, r: 0, e: false, w: S.w }; save(); checkGoals(); drawSheet(); }
+
+/* ===== MEMANCING (pemandangan) ===== */
+const FV = { on: false, st: 'idle', t: 0, w: 1, w0: 1, fish: null, p: 0, bg: [], flash: 0, last: 'kembung', cm: 0, kg: 0 };
+const fvUi = document.createElement('div');
+fvUi.style.cssText = 'position:fixed;left:0;right:0;bottom:0;padding:8px 12px calc(14px + env(safe-area-inset-bottom));display:none;z-index:8;gap:8px;flex-wrap:wrap;justify-content:center';
+fvUi.innerHTML = '<div id="fvm" style="width:100%;text-align:center;font-weight:800;font-size:17px;text-shadow:0 2px 4px #000;min-height:46px"></div><button class="btn" id="fvc" style="flex:1;padding:18px 6px;font-size:16px">🎣 Baling (⚡1)</button><button class="btn gold" id="fvp" style="flex:1.4;padding:18px 6px;font-size:20px">TARIK!</button><button class="btn red" id="fvx" style="padding:18px 12px">✕</button>';
+document.body.appendChild(fvUi);
+const fvSay = t => { $('fvm').textContent = t; };
+function fvSet(s) { FV.st = s; FV.t = 0; $('fvc').disabled = !(s === 'idle' || s === 'done'); $('fvp').disabled = !(s === 'wait' || s === 'bite' || s === 'reel'); }
+function openFish() { FV.on = true; paused = true; FV.bg = Array.from({ length: 9 }, (_, i) => ({ x: Math.random(), y: Math.random(), v: (.02 + Math.random() * .04) * (i % 2 ? 1 : -1), s: .6 + Math.random() * .9 })); fvSet('idle'); fvSay('Baling kail untuk mula'); fvUi.style.display = 'flex'; $('dock').style.display = 'none'; }
+function closeFish() { FV.on = false; paused = false; fvUi.style.display = 'none'; $('dock').style.display = 'flex'; save(); }
+$('fvx').onclick = closeFish;
+$('fvc').onclick = () => { if (!useEnergy(1)) return; S.min = Math.min(1430, S.min + 20); hud(); FV.fish = null; fvSet('cast'); fvSay('Baling...'); };
+$('fvp').onpointerdown = e => { e.preventDefault(); fvPull(); };
+function fvPick() {
+  if (Math.random() < .07) return { junk: true };
+  const tot = SEA.reduce((a, s) => a + s[6], 0); let r = Math.random() * tot, s = SEA[0];
+  for (const x of SEA) { r -= x[6]; if (r <= 0) { s = x; break; } }
+  const u = Math.pow(Math.random(), 1.7), cm = Math.round(s[4] + (s[5] - s[4]) * u);
+  return { k: s[0], cm, kg: r1(Math.pow(cm / 50, 3) * 1.6), cls: u > .85 ? 'G' : u > .5 ? 'B' : '', str: .10 + u * .22 + (s[3] > 40 ? .05 : 0) };
+}
+function fvPull() {
+  if (FV.st === 'wait') { fvSet('done'); fvSay('Terlalu awal, ikan lari. Cuba lagi.'); return; }
+  if (FV.st === 'bite') { if (FV.fish.junk) { fvSet('done'); fvSay('Dapat selipar buruk 🩴 Haha.'); return; } fvSet('reel'); FV.p = .35; fvSay('Tekan TARIK laju-laju!'); return; }
+  if (FV.st === 'reel') FV.p = Math.min(1, FV.p + .1);
+}
+function fvCatch() {
+  const f = FV.fish, key = f.k + f.cls; S.inv[key] = (S.inv[key] || 0) + 1; S.stats.fish = (S.stats.fish || 0) + 1; save(); checkGoals();
+  fvSet('done'); FV.flash = 3.2; FV.last = key; FV.cm = f.cm; FV.kg = f.kg; fvSay(ITEMS[key].e + ' ' + ITEMS[key].n + ' ' + f.cm + ' cm · ' + f.kg + ' kg' + (f.cls === 'G' ? ' 🎉' : ''));
+}
+function fvStep(dt) {
+  FV.t += dt; const st = FV.st;
+  if (st === 'cast' && FV.t > .9) { fvSet('wait'); FV.fish = fvPick(); FV.w0 = FV.w = 2 + Math.random() * 4.5; fvSay('Tunggu ikan makan umpan...'); }
+  else if (st === 'wait') { FV.w -= dt; if (FV.w <= 0) { fvSet('bite'); fvSay('❗ Ikan makan umpan! TARIK sekarang!'); } }
+  else if (st === 'bite' && FV.t > 1.5) { fvSet('done'); fvSay('Terlepas... Baling lagi.'); }
+  else if (st === 'reel') { FV.p -= dt * FV.fish.str; if (FV.p >= 1) fvCatch(); else if (FV.p <= 0) { fvSet('done'); fvSay('Ikan terlepas. Cuba lagi.'); } }
+  if (FV.flash > 0) FV.flash -= dt;
+}
+function fvFish(x, y, sc, col, dir) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(dir * sc, sc);
+  poly([[-12, 0], [-26, -9], [-26, 9]], shade(col, .8)); ell(0, 0, 16, 7, col); ell(2, 2, 11, 3, shade(col, 1.15)); poly([[-2, -6], [4, -12], [8, -6]], shade(col, .8)); ell(10, -1.5, 1.6, 1.6, '#111'); ctx.restore();
+}
+function fvRender(dt) {
+  fvStep(dt);
+  const w = VW, h = VH, sy = h * .38, k = clamp(DK / .62, 0, 1), st = FV.st;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  let g = ctx.createLinearGradient(0, 0, 0, sy); g.addColorStop(0, mix('#5fb8ea', '#0e1b3d', k)); g.addColorStop(1, mix('#e4f4e8', '#2a4060', k)); ctx.fillStyle = g; ctx.fillRect(0, 0, w, sy);
+  ell(w * .74, sy - h * .14, 26, 26, DK < .3 ? '#fff2a0' : '#eef2ff');
+  ell(w * .15, sy, w * .45, h * .06, mix('#4c8a45', '#16302a', k)); ell(w * .9, sy, w * .4, h * .045, mix('#5a9a4d', '#16302a', k));
+  const bx = ((tm * 9) % (w + 120)) - 60; poly([[bx - 14, sy - 4], [bx + 14, sy - 4], [bx + 9, sy + 3], [bx - 9, sy + 3]], '#8a5a35'); line(bx, sy - 4, bx, sy - 22, '#6b4a2c', 2); poly([[bx + 1, sy - 21], [bx + 11, sy - 7], [bx + 1, sy - 7]], '#fff6dc');
+  g = ctx.createLinearGradient(0, sy, 0, h); g.addColorStop(0, mix('#49c0d8', '#10304a', k)); g.addColorStop(1, mix('#0b4a6e', '#050f1c', k)); ctx.fillStyle = g; ctx.fillRect(0, sy, w, h - sy);
+  FV.bg.forEach(b => { b.x += b.v * dt; if (b.x > 1.1) b.x = -.1; if (b.x < -.1) b.x = 1.1; ctx.globalAlpha = .5; fvFish(b.x * w, sy + 40 + b.y * h * .4, b.s * .9, '#2a6a88', b.v > 0 ? 1 : -1); ctx.globalAlpha = 1; });
+  for (let i = 0; i < 9; i++) { const x = (i * w / 8 + tm * 18) % (w + 60) - 30; line(x, sy + 4 + Math.sin(tm * 2 + i) * 2, x + 34, sy + 4, 'rgba(255,255,255,.4)', 2); }
+  const jx = w * .42, jy = sy - 4;
+  for (const q of [.08, .24, .4]) line(w * q, jy, w * q, jy + h * .4, '#4a3320', 9);
+  poly([[0, jy], [jx, jy], [jx, jy + 14], [0, jy + 14]], '#c29a5e'); poly([[0, jy + 14], [jx, jy + 14], [jx, jy + 22], [0, jy + 22]], '#7a5a30');
+  for (let x = 20; x < jx; x += 34) line(x, jy, x, jy + 14, 'rgba(0,0,0,.25)', 1.5);
+  ctx.save(); ctx.translate(jx - 64, jy); ctx.scale(3, 3); person(0, 0, PLAYER_LOOK, 1, false); ctx.restore();
+  const hx = jx - 50, hy = jy - 48, tx = hx + w * .3, ty = hy - h * .13 + (st === 'reel' ? 14 + Math.sin(tm * 14) * 5 : st === 'bite' ? 6 : 0);
+  ctx.strokeStyle = '#5a3a1c'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(hx - 14, hy + 12); ctx.quadraticCurveTo((hx + tx) / 2, (hy + ty) / 2 - 10, tx, ty); ctx.stroke();
+  let fx = tx, fy = ty + 70, show = false; const tgt = w * .74, hk = sy + h * .26;
+  if (st === 'cast') { const u = Math.min(1, FV.t / .9); fx = lerp(tx, tgt, u); fy = lerp(ty, sy + 6, u) - Math.sin(u * Math.PI) * h * .14; show = true; }
+  else if (st === 'wait' || st === 'bite' || st === 'reel') { fx = lerp(tgt, jx + 30, st === 'reel' ? FV.p : 0); fy = sy + 5 + (st === 'wait' ? Math.sin(tm * 3) * 2 : st === 'bite' ? 7 + Math.sin(tm * 30) * 3 : Math.sin(tm * 12) * 2); show = true; }
+  line(tx, ty, fx, fy, 'rgba(255,255,255,.7)', 1);
+  if (show) {
+    if (st !== 'cast') { line(fx, fy, fx, hk, 'rgba(255,255,255,.45)', 1); ell(fx, hk, 3, 3, '#ccc'); }
+    ell(fx, fy - 3, 5, 5, '#e8453c'); ell(fx, fy - 6, 3, 2, '#fff');
+    if (st !== 'cast' && FV.fish && !FV.fish.junk) { const f = FV.fish, sc = clamp(.6 + f.cm / 70, .7, 2.3), col = f.cls === 'G' ? '#ff8a5c' : f.cls === 'B' ? '#e6c565' : '#b8c7d1'; fvFish(st === 'wait' ? fx + (FV.w / FV.w0) * w * .25 : fx + Math.sin(tm * 28) * (st === 'reel' ? 5 : 2), hk, sc, col, -1); }
+  }
+  if (st === 'reel') { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(w * .15, 112, w * .7, 16); ctx.fillStyle = FV.p < .3 ? '#e0453a' : '#ffd24a'; ctx.fillRect(w * .15, 112, w * .7 * FV.p, 16); }
+  if (DK > .01) { ctx.fillStyle = `rgba(14,24,70,${DK * .45})`; ctx.fillRect(0, 0, w, h); }
+  if (FV.flash > 0) { ctx.globalAlpha = Math.min(1, FV.flash); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(w * .1, h * .2, w * .8, h * .2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '56px serif'; ctx.fillText(ITEMS[FV.last].e, w / 2, h * .28); ctx.font = 'bold 18px system-ui'; ctx.fillStyle = '#fff'; ctx.fillText(ITEMS[FV.last].n + ' · ' + FV.cm + ' cm · ' + FV.kg + ' kg', w / 2, h * .36); ctx.globalAlpha = 1; }
+}
+
 /* ================= LOOP ================= */
 let last = performance.now(), saveT = 0;
 function frame(now) {
@@ -1312,6 +1423,7 @@ function frame(now) {
   for (let i = floaters.length - 1; i >= 0; i--) { floaters[i].t += dt; if (floaters[i].t > 1.4) floaters.splice(i, 1); }
   const m = Math.floor(S.min); if (m !== lastMin) { lastMin = m; hud(); }
   saveT += dt; if (saveT > 6) { saveT = 0; save(); }
+  if (FV.on) { fvRender(dt); return; }
   render();
 }
 document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) save(); });
