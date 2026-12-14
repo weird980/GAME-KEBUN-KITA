@@ -904,6 +904,7 @@ case 'plant': doPlant(cur.arg, d.k); break;
     case 'vtolak': vTolak(); break;
     case 'icalon': royalSend(); break;
     case 'goto': closeSheet(); camTo(+d.x, +d.y, 1); break;
+    case 'masuk': closeSheet(); camTo(+d.x, +d.y, 1); masuk(DEST.findIndex(p => p[1] === +d.x)); break;
   }
 });
 $('shX').addEventListener('click', () => { if (cur && cur.k === 'help') S.seen = true; closeSheet(); });
@@ -2036,15 +2037,62 @@ function istanaHtml() {
 }
 function royalSend() { const r = royalNow(); if (r.done || !r.want.every(([k, q]) => (S.inv[k] || 0) >= q)) return; r.want.forEach(([k, q]) => { S.inv[k] -= q; }); S.money = r1(S.money + r.pay); S.star = (S.star || 0) + 20; r.done = true; toast('👑 Sultan berkenan! +RM' + r.pay); sfx('goal'); save(); checkGoals(); drawSheet(); }
 const DEST = [['👑 Istana & Taman Diraja', 6, -38], ['🏙️ Bandar Makmur', 18, -16], ['🏭 Perindustrian Besar', 48, 4], ['🏖️ Pantai Pelancongan', -16, 8], ['🏘️ Perumahan Rakyat', -24, -8], ['🌾 Kebun Kampung', 17, 6]];
-function bandarHtml() { return '<p style="margin:0 0 6px">Reputasi kampung: <b>' + (S.rep || 0) + '</b> · ★ ' + (S.star || 0) + '<br>Orang kampung datang bertanya atau membeli hasil. Ketik gelembung 💬 berhampiran kedai. Ketik istana untuk tempahan diraja.</p>' + DEST.map(([n, x, y]) => '<button class="btn wide" style="margin-top:6px" data-do="goto" data-x="' + x + '" data-y="' + y + '">' + n + '</button>').join(''); }
+function bandarHtml() { return '<p style="margin:0 0 6px">Reputasi kampung: <b>' + (S.rep || 0) + '</b> · ★ ' + (S.star || 0) + '<br>Orang kampung datang bertanya atau membeli hasil. Ketik gelembung 💬 berhampiran kedai. Ketik istana untuk tempahan diraja.</p>' + DEST.map(([n, x, y]) => '<button class="btn wide" style="margin-top:6px" data-do="masuk" data-x="' + x + '" data-y="' + y + '">' + n + '</button>').join(''); }
 let pDn = null;
 cv.addEventListener('pointerdown', e => { pDn = { x: e.clientX, y: e.clientY }; });
 cv.addEventListener('pointerup', e => {
   if (paused || FP.on || FV.on || !pDn || Math.hypot(e.clientX - pDn.x, e.clientY - pDn.y) > 14) return; const w = toWorld(e.clientX, e.clientY);
   for (const v of VIS) { if (v.life <= 0) continue; const q = P(v.x, v.y); if (Math.hypot(w.x - q[0], w.y - (q[1] - 20)) < 24) { show('tamu', v); return; } }
-  const q = P(6, -40, 25); if (Math.hypot(w.x - q[0], w.y - q[1]) < 150) show('istana');
+  const q = P(6, -40, 25); tapTempat(w);
 });
 const _mp3 = movePlayer; movePlayer = function (dt) { _mp3(dt); if (!paused) visTick(dt); };
+
+/* v17 */
+// [nama, dinding, lantai, hiasan [emoji,x%,y%], orang [emoji,nama,x%,ayat], barang, gandaan harga]
+const DLM = [
+  ['👑 Balairung Istana', '#7a1f2b', '#c9a24a', [['🏮',8,8],['🖼️',25,12],['👑',50,6],['🖼️',75,12],['🏮',92,8],['🪴',5,50],['🪴',95,50]], [['💂','Pengawal',18,'Daulat Tuanku! Sila menghadap dengan tertib.'],['🤴','Sultan',50],['🧑‍💼','Datuk Bendahara',82,'Tempahan diraja bertukar selepas tarikh akhirnya.']]],
+  ['🏙️ Pasaraya Bandar Makmur', '#cfe3f5', '#b9b2a6', [['🕐',50,8],['🥫',10,22],['🧃',22,22],['🍞',34,22],['🧴',68,22],['🍫',80,22],['🛒',92,52]], [['👩‍💼','Puan Mira',18],['🧑‍🍳','Chef Azlan',50],['👨‍💻','Encik Faiz',82]], ['telur','telurit','kuih','sambal','beras','tapai'], 1.5],
+  ['🏭 Dewan Kilang Besar', '#8b949e', '#5f646b', [['⚙️',8,12],['💡',30,6],['💡',70,6],['⚙️',92,12],['🏗️',50,20],['📦',6,52],['📦',94,52]], [['👷','Mandur Din',18],['👷‍♀️','Cik Lina',50],['🧑‍🔧','Abang Zul',82]], ['beras','minyak','keropok','sambal','telur','ikan'], 1.45],
+  ['🏖️ Lobi Resort Pantai', '#8fd3e8', '#e8d7a2', [['☀️',8,8],['⛵',30,24],['🌊',50,30],['🐚',70,34],['🌴',6,40],['🌴',94,40],['🛎️',50,8]], [['🧳','Mr. Tan',18],['👒','Cik Sofia',50],['🤿','Encik Ravi',82]], ['rendang','udang','ikan','keropok','kuih','tilapia'], 1.8],
+  ['🏘️ Ruang Tamu Rumah Taman', '#f2e3c3', '#a9744f', [['🖼️',20,12],['🕰️',50,8],['🪟',80,14],['📺',50,30],['🛋️',12,52],['🪴',92,50]], [['🧕','Kak Ana',22],['👴','Pak Man',50],['👩','Kak Devi',78]], ['telur','ikan','tilapia','beras','minyak','arnab','kambing'], 1.4]
+];
+const dlEl = document.createElement('div'); dlEl.id = 'dl'; dlEl.hidden = true;
+const dlCss = document.createElement('style');
+dlCss.textContent = '#dl{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;background:#fff6dc;color:#2a2f27;font:15px/1.35 system-ui;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}#dl[hidden]{display:none}#dlH{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;font-weight:700}#dlB{flex:1;display:flex;flex-direction:column;min-height:0}#dlR{position:relative;flex:1;min-height:200px;overflow:hidden}#dlR i{position:absolute;transform:translateX(-50%);font-style:normal;font-size:30px}#dlR button{position:absolute;bottom:8%;transform:translateX(-50%);border:0;background:none;font-size:52px;text-align:center}#dlR small{display:block;font:700 12px system-ui;background:#fff6dc;color:#2a2f27;border-radius:8px;padding:2px 6px}#dlP{padding:10px 12px;overflow:auto;max-height:45%}#dl .dlb{border:0;border-radius:12px;background:#2f7d5f;color:#fff;font:700 15px system-ui;padding:11px 16px;margin:6px 6px 0 0}#dl .dlb:disabled{opacity:.45}@media (orientation:landscape){#dlB{flex-direction:row}#dlP{width:36%;max-height:none}}';
+document.head.appendChild(dlCss); document.body.appendChild(dlEl);
+let dlI = 0, dlO = 1, dlMsg = '';
+function masuk(i) { if (!DLM[i]) return; dlI = i; dlO = -1; dlMsg = ''; dlEl.hidden = false; dlDraw(); }
+function dlOrder(i, o) { const pool = DLM[i][5], k = pool[(S.day + o * 2 + i) % pool.length], q = k === 'kambing' || k === 'arnab' ? 1 : 2 + (S.day * 3 + o + i) % (i === 2 ? 12 : 5); return { k, q, pay: r1(price(k) * q * DLM[i][6]), id: S.day + ':' + i + ':' + o }; }
+const dlDone = () => { if (!S.dl || S.dl.day !== S.day) S.dl = { day: S.day, done: {} }; return S.dl.done; };
+function dlPanel() {
+  if (dlO < 0) return 'Ketik orang di dalam untuk berbual.';
+  const p = DLM[dlI][4][dlO];
+  if (dlI === 0) {
+    if (dlO !== 1) return '<b>' + p[1] + '</b>: ' + p[3];
+    const r = royalNow(); if (r.done) return '<b>Sultan</b>: Tempahan sudah diterima. Datang lagi selepas Hari ' + r.due + '.';
+    return '<b>Tempahan Diraja</b> (sebelum habis Hari ' + r.due + ')<br>' + r.want.map(([k, q]) => ITEMS[k].e + ' ' + ITEMS[k].n + ' ' + (S.inv[k] || 0) + '/' + q).join('<br>') + '<br><button class="dlb" data-dl="raja" ' + (r.want.every(([k, q]) => (S.inv[k] || 0) >= q) ? '' : 'disabled') + '>Hantar, dapat RM' + r.pay + ' + 20 ★</button>';
+  }
+  if (dlDone()[dlI + '-' + dlO]) return '<b>' + p[1] + '</b>: Terima kasih! Esok datang lagi ya.';
+  const o = dlOrder(dlI, dlO), it = ITEMS[o.k], have = S.inv[o.k] || 0;
+  return '<b>' + p[1] + '</b> nak beli ' + it.e + ' ' + it.n + ' ×' + o.q + '<br>Stor anda: ' + have + '<br><button class="dlb" data-dl="jual" ' + (have >= o.q ? '' : 'disabled') + '>Jual RM' + fm(o.pay) + '</button>';
+}
+function dlDraw() {
+  const [n, wall, floor, deco, ppl] = DLM[dlI];
+  dlEl.innerHTML = '<div id="dlH"><span>' + n + ' · RM' + fm(S.money) + '</span><button class="dlb" data-dl="keluar">Keluar</button></div><div id="dlB"><div id="dlR" style="background:linear-gradient(' + wall + ' 0 56%,#6b4a2c 56% 58%,' + floor + ' 58%)">' + deco.map(([e, x, y]) => '<i style="left:' + x + '%;top:' + y + '%">' + e + '</i>').join('') + ppl.map((p, j) => '<button data-dl="orang" data-j="' + j + '" style="left:' + p[2] + '%">' + p[0] + '<small>' + p[1] + '</small></button>').join('') + '</div><div id="dlP" aria-live="polite">' + (dlMsg ? '<p>' + dlMsg + '</p>' : '') + dlPanel() + '</div></div>';
+}
+dlEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-dl]'); if (!b) return; const a = b.dataset.dl; dlMsg = '';
+  if (a === 'keluar') { dlEl.hidden = true; return; }
+  if (a === 'orang') dlO = +b.dataset.j;
+  if (a === 'jual') { const o = dlOrder(dlI, dlO), done = dlDone(); if (!done[dlI + '-' + dlO] && (S.inv[o.k] || 0) >= o.q) { S.inv[o.k] -= o.q; S.money = r1(S.money + o.pay); S.stats.sold += o.q; S.rep = (S.rep || 0) + 2; done[dlI + '-' + dlO] = 1; dlMsg = '💰 +RM' + fm(o.pay); sfx('duit'); save(); checkGoals(); } }
+  if (a === 'raja') { const r = royalNow(); if (!r.done && r.want.every(([k, q]) => (S.inv[k] || 0) >= q)) { r.want.forEach(([k, q]) => { S.inv[k] -= q; }); S.money = r1(S.money + r.pay); S.star = (S.star || 0) + 20; r.done = true; dlMsg = '👑 Sultan berkenan! +RM' + r.pay; sfx('goal'); save(); checkGoals(); } }
+  dlDraw();
+});
+function tapTempat(w) {
+  const o = P(0, 0), a = P(1, 0), b = P(0, 1), ux = a[0] - o[0], uy = a[1] - o[1], vx = b[0] - o[0], vy = b[1] - o[1], det = ux * vy - vx * uy;
+  const R4 = [[-10, -47, 22, -31], [-13, -31, 43, -5], [37, -3, 60, 14], [-31, 3, -4, 14], [-41, -23, -7, 3]];
+  for (const lift of [0, 20]) { const dx = w.x - o[0], dy = w.y + lift - o[1], gx = (dx * vy - vx * dy) / det, gy = (ux * dy - dx * uy) / det, i = R4.findIndex(([x0, y0, x1, y1]) => gx >= x0 && gx <= x1 && gy >= y0 && gy <= y1); if (i >= 0) { setTimeout(() => masuk(i), 60); return; } }
+}
 
 /* ================= LOOP ================= */
 let last = performance.now(), saveT = 0;
