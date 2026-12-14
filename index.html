@@ -67,6 +67,7 @@ input{user-select:text;-webkit-user-select:text}
   <button data-a="mini">🎯<span>Kerja</span></button>
   <button data-a="stor">🎒<span>Stor</span></button>
   <button data-a="ternak">🐄<span>Ternak</span></button>
+  <button data-a="gerabak">🚃<span>Gerabak</span></button>
   
 <button data-a="tidur">😴<span>Tidur</span></button>
     <button data-a="online">🏆<span>Online</span></button>
@@ -83,7 +84,7 @@ input{user-select:text;-webkit-user-select:text}
 (() => {
 'use strict';
 window.onerror = (m, u, l) => { const t = document.getElementById('toast'); t.textContent = 'Ralat: ' + m + ' (baris ' + l + ')'; t.classList.add('on'); };
-const W = 24, H = 16, KEY = 'kebunKampungV2';
+const W = 36, H = 16, KEY = 'kebunKampungV2';
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -280,10 +281,10 @@ let DPR = 1, VW = 0, VH = 0;
 const cam = { x: 0, y: 0, s: 1, min: .5, max: 3, user: false };
 const BX0 = -(H) * 32 - 20, BX1 = W * 32 + 20, BY0 = -90, BY1 = (W + H) * 16 + 30;
 function fitCam() {
-  const sw = BX1 - BX0, sh = BY1 - BY0, availH = VH - 150;
+  const sw = 24 * 32 + 20 - BX0, sh = (24 + H) * 16 + 30 - BY0, availH = VH - 150;
   const s0 = Math.min(VW / sw, availH / sh), s = s0 * 1.5;
   cam.s = s; cam.min = s0 * .85; cam.max = s * 3.4;
-  cam.x = VW / 2 - ((BX0 + BX1) / 2) * s;
+  cam.x = VW / 2 - ((BX0 + 24 * 32 + 20) / 2) * s;
   cam.y = 62 - BY0 * s + (availH - sh * s) / 2;
 }
 function resize() {
@@ -830,6 +831,8 @@ if (k === 'pekerja') h = skillHtml() + h;
 if (k === 'pancing') { title = '🎣 Memancing'; h = fishHtml(); }
   if (k === 'wakaf') { title = '🛖 Wakaf Kampung'; h = wakafHtml(); }
   if (k === 'ternak') { title = '🐄 Ternakan'; h = TZ.filter(z => S.unlocked[z]).map(z => '<button class="btn wide" style="margin:0 0 6px" data-do="fp" data-z="' + z + '">👁️ Masuk ' + ZONES[z].n + '</button>').join('') + ternakHtml(); }
+  if (FAC[k]) { title = FAC[k].n; h = facHtml(k); }
+  if (k === 'gerabak' || k === 'depoh') { title = '🚃 Gerabak'; h = cartHtml(); }
   if ((k === 'plant' || k === 'info') && !FP.on) h = '<button class="btn wide" style="margin:0 0 6px" data-do="fp" data-z="' + arg.zone + '">👁️ Masuk ' + ZONES[arg.zone].n + ' (pandangan)</button>' + h;
   
 if (k === 'online') { title = '🏆 Kawan & Ranking'; h = onlineHtml(); }
@@ -885,6 +888,13 @@ case 'plant': doPlant(cur.arg, d.k); break;
     case 'tget': tGet(d.z); break;
     case 'tbuy': tBuy(d.k); break;
     case 'fp': openFP(d.z); break;
+    case 'fload': facLoad(d.k); break;
+    case 'fget': facGet(d.k); break;
+    case 'cadd': cartAdd(d.k, +d.n); break;
+    case 'cclr': cartClear(); break;
+    case 'csend': cartDeliver(d.k); break;
+    case 'ckutip': kutipRun(); break;
+    case 'cpergi': closeSheet(); camTo(30, 6, 1); break;
   }
 });
 $('shX').addEventListener('click', () => { if (cur && cur.k === 'help') S.seen = true; closeSheet(); });
@@ -952,6 +962,7 @@ function darkness(h) {
 }
 let DK = 0;
 function drawGround(t) {
+  if (lotAt(t)) { diamond(t.x, t.y, mix('#b9b3a3', '#a9a393', rnd(t.x, t.y))); return; }
   const { x, y } = t, r = rnd(x, y);
   if (t.g === 'w') {
     diamond(x, y, mix('#2b9fbf', '#46bdd6', (Math.sin(tm * 1.4 + x * .8 + y * .6) + 1) / 2));
@@ -1310,6 +1321,7 @@ function render() {
   npcs.forEach(n => items.push({ d: n.x + n.y, f: () => { const [cx, cy] = P(n.x, n.y); person(cx, cy, n, n.face || 1, n.moving); } }));
   items.push({ d: player.x + player.y + .01, f: () => { const [cx, cy] = P(player.x, player.y); person(cx, cy, PLAYER_LOOK, player.face, player.moving); } });
   GATES.forEach(g => items.push({ d: g.x + g.y + 1.5, f: () => drawGate(g) }));
+  items.push({ d: CART.x + CART.y + .3, f: drawCart });
   items.sort((a, b) => a.d - b.d); indicators.length = 0; items.forEach(i => i.f());
   indicators.forEach(i => bubble(i[0], i[1], i[2], i[3]));
   ambience();
@@ -1804,6 +1816,118 @@ fvDone = function (keep) { const leg = FV.fish && FV.fish.leg; _fd(keep); if (!k
 const stash = fn => function (...a) { const st = {}; LEGK.forEach(k => { if (S.inv[k]) { st[k] = S.inv[k]; S.inv[k] = 0; } }); let r; try { r = fn(...a); } finally { LEGK.forEach(k => { if (st[k]) S.inv[k] = (S.inv[k] || 0) + st[k]; }); } return r; };
 sellEverything = stash(sellEverything); haulPlan = stash(haulPlan);
 const _sl2 = sleep; sleep = function (a) { _sl2(a); LEGK.forEach(k => { S.mult[k] = 1; }); save(); };
+
+/* v15 */
+const CART_CAP = 80;
+const FAC = {
+  fberas: { n: 'Kilang Beras', e: '🍚', c: '#e6d49a', r: [0] }, fkerepek: { n: 'Kilang Kerepek', e: '🍘', c: '#e2b979', r: [2, 3, 4] },
+  fsambal: { n: 'Kilang Sambal & Jus', e: '🌶️', c: '#eaa994', r: [1, 5, 7] }, fminyak: { n: 'Kilang Minyak Sawit', e: '🛢️', c: '#d3c27a', r: [6] },
+  fternak: { n: 'Kilang Ikan & Daging', e: '🍖', c: '#b9c9d9', r: [8, 9, 10] }
+};
+const FACK = Object.keys(FAC), DEP = { n: 'Depoh Gerabak', e: '🚃', c: '#c3c3d1' };
+const LOTS = [{ x: 25, y: 1, w: 4, h: 4 }, { x: 30, y: 1, w: 5, h: 4 }, { x: 25, y: 6, w: 4, h: 4 }, { x: 30, y: 6, w: 5, h: 4 }, { x: 25, y: 11, w: 4, h: 2 }, { x: 30, y: 11, w: 5, h: 2 }];
+const lotAt = t => LOTS.some(l => t.x >= l.x && t.x < l.x + l.w && t.y >= l.y && t.y < l.y + l.h);
+Object.assign(BLD, { fberas: { gx: 26, gy: 2, w: 3, d: 2 }, fkerepek: { gx: 31, gy: 2, w: 3, d: 2 }, fsambal: { gx: 26, gy: 7, w: 3, d: 2 }, fminyak: { gx: 31, gy: 7, w: 3, d: 2 }, fternak: { gx: 26, gy: 11, w: 3, d: 2 }, depoh: { gx: 31, gy: 11, w: 3, d: 2 } });
+for (let y = 0; y < 14; y++) for (const x of [24, 29]) { T[y][x].g = 'p'; T[y][x].deco = null; }
+LOTS.forEach(l => { for (let y = l.y; y < l.y + l.h; y++) for (let x = l.x; x < l.x + l.w; x++) T[y][x].deco = null; });
+FACK.concat('depoh').forEach(k => { const b = BLD[k]; for (let y = b.gy; y < b.gy + b.d; y++) for (let x = b.gx; x < b.gx + b.w; x++) { T[y][x].bld = k; T[y][x].block = true; T[y][x].deco = null; } BFN[k] = () => drawFac(k); });
+GATES.push({ x: 24, y: 2, t: '🏭 ZON KILANG', c: '#4f6b8a' });
+const CS = () => S.cart || (S.cart = { load: {} });
+const fc = k => { S.fac = S.fac || {}; return S.fac[k] || (S.fac[k] = { bin: {}, out: {}, pr: 0 }); };
+const cartN = () => Object.values(CS().load).reduce((a, b) => a + b, 0);
+const door = k => { const b = BLD[k]; return [b.gx + 1, b.gy + b.d]; };
+const facAccept = k => { const a = {}; FAC[k].r.forEach(i => Object.keys(RECIPES[i].in).forEach(x => { a[x] = 1; })); return a; };
+const CART = { x: door('depoh')[0] + .5, y: door('depoh')[1] + .5, path: [], then: null };
+function camTo(gx, gy, k) { const [px, py] = P(gx, gy); cam.x = lerp(cam.x, VW / 2 - px * cam.s, k); cam.y = lerp(cam.y, VH / 2 - py * cam.s, k); cam.user = true; }
+function cartGo(tx, ty, cb) {
+  const p = pathTo([Math.floor(CART.x), Math.floor(CART.y)], tx, ty); if (!p) { toast('Tiada laluan untuk gerabak'); return false; }
+  CART.path = p; CART.then = cb || null; if (!p.length && cb) { CART.then = null; cb(); } return true;
+}
+function cartMove(dt) {
+  if (!CART.path.length) { if (CART.then) { const f = CART.then; CART.then = null; f(); } return; }
+  const [tx, ty] = CART.path[0], dx = tx + .5 - CART.x, dy = ty + .5 - CART.y, d = Math.hypot(dx, dy), st = 5 * dt;
+  if (d <= st) { CART.x = tx + .5; CART.y = ty + .5; CART.path.shift(); } else { CART.x += dx / d * st; CART.y += dy / d * st; }
+  camTo(CART.x, CART.y, .08);
+}
+function facBatch(k) {
+  const f = fc(k);
+  for (const i of FAC[k].r) { const r = RECIPES[i]; if (Object.keys(r.in).every(x => (f.bin[x] || 0) >= r.in[x])) { Object.keys(r.in).forEach(x => { f.bin[x] -= r.in[x]; }); f.out[r.k] = (f.out[r.k] || 0) + r.out; S.stats.made++; return true; } }
+  return false;
+}
+function facTick(m) {
+  FACK.forEach(k => { const f = fc(k); if (!Object.keys(f.bin).some(x => f.bin[x] > 0)) { f.pr = 0; return; } f.pr += m; while (f.pr >= 30) { f.pr -= 30; if (!facBatch(k)) { f.pr = 0; break; } } });
+}
+function cartDeliver(k) {
+  if (CART.path.length) return toast('Gerabak sedang bergerak');
+  const [dx, dy] = door(k); sfx('enjin'); S.min = Math.min(1430, S.min + 10); closeSheet(); toast('🚃 Gerabak bergerak ke ' + FAC[k].n);
+  cartGo(dx, dy, () => {
+    const a = facAccept(k), c = CS().load, f = fc(k); let n = 0;
+    Object.keys(c).forEach(x => { if (a[x] && c[x] > 0) { f.bin[x] = (f.bin[x] || 0) + c[x]; n += c[x]; delete c[x]; } });
+    toast('📥 ' + n + ' bahan dihantar ke ' + FAC[k].n); sfx('tanam'); save(); const [hx, hy] = door('depoh'); cartGo(hx, hy);
+  });
+}
+function facLoad(k) {
+  if (CART.path.length) return toast('Gerabak sedang bergerak');
+  const a = facAccept(k), c = CS().load; let cap = CART_CAP - cartN(), moved = 0;
+  Object.keys(a).forEach(x => { const n = Math.min(S.inv[x] || 0, cap); if (n > 0) { S.inv[x] -= n; c[x] = (c[x] || 0) + n; cap -= n; moved += n; } });
+  if (!moved && !Object.keys(c).some(x => a[x])) return toast('Tiada bahan sesuai dalam Stor atau gerabak');
+  cartDeliver(k);
+}
+function facGet(k) { const f = fc(k); let n = 0; Object.keys(f.out).forEach(x => { S.inv[x] = (S.inv[x] || 0) + f.out[x]; n += f.out[x]; }); f.out = {}; if (n) { sfx('tuai'); toast('📦 ' + n + ' hasil masuk Stor'); } save(); checkGoals(); drawSheet(); }
+function cartAdd(x, n) { const c = CS().load, room = CART_CAP - cartN(), m = Math.min(S.inv[x] || 0, n, room); if (m <= 0) return toast(room <= 0 ? 'Gerabak penuh' : 'Tiada stok'); S.inv[x] -= m; c[x] = (c[x] || 0) + m; save(); drawSheet(); }
+function cartClear() { const c = CS().load; Object.keys(c).forEach(x => { S.inv[x] = (S.inv[x] || 0) + c[x]; }); S.cart = { load: {} }; save(); drawSheet(); }
+function kutipRun() {
+  if (CART.path.length) return toast('Gerabak sedang bergerak');
+  const zs = Object.keys(ZONES).filter(z => S.unlocked[z]).map(z => [z, inZ(z).filter(([, o]) => isReady(o))]).filter(([, L]) => L.length);
+  if (!zs.length) return toast('Tiada hasil siap untuk dikutip');
+  sfx('enjin'); closeSheet(); toast('🚃 Gerabak keluar mengutip hasil');
+  const step = i => {
+    if (i >= zs.length) { const [hx, hy] = door('depoh'); cartGo(hx, hy, () => { toast('🚃 Gerabak balik ke depoh'); save(); checkGoals(); }); return; }
+    const [z, L] = zs[i], t = T.flat().find(q => q.zone === z); if (!t) return step(i + 1);
+    cartGo(t.x, t.y, () => {
+      if (!useEnergy(1)) { step(zs.length); return; }
+      const c = CS().load;
+      for (const [key, o] of L) { if (!isReady(o)) continue; const before = { ...S.inv }, out = DEF[o.k].out, q = harvestPlot(key, o), put = Math.min(q, CART_CAP - cartN()); c[out] = (c[out] || 0) + put; S.inv[out] = (before[out] || 0) + (q - put); }
+      S.min = Math.min(1430, S.min + 10); step(i + 1);
+    });
+  };
+  step(0);
+}
+function facHtml(k) {
+  const F = FAC[k], f = fc(k), bin = Object.keys(f.bin).filter(x => f.bin[x] > 0), out = Object.keys(f.out).filter(x => f.out[x] > 0), nOut = out.reduce((s, x) => s + f.out[x], 0);
+  return '<p style="margin:0 0 6px">Proses automatik: 1 kitar setiap 30 minit masa game, termasuk waktu awak tidur.</p>' +
+    F.r.map(i => { const r = RECIPES[i]; return '<div class="row"><div class="ic">' + ITEMS[r.k].e + '</div><div class="tx"><b>' + ITEMS[r.k].n + ' ×' + r.out + '</b><small>' + Object.keys(r.in).map(x => r.in[x] + '× ' + ITEMS[x].n).join(' + ') + ' · RM' + fm(price(r.k)) + '</small></div></div>'; }).join('') +
+    '<div class="cust"><b>Bahan dalam kilang</b><br>' + (bin.map(x => ITEMS[x].e + ' ' + ITEMS[x].n + ' ×' + f.bin[x]).join('<br>') || 'Kosong') + '</div>' +
+    '<div class="cust"><b>Hasil siap</b><br>' + (out.map(x => ITEMS[x].e + ' ' + ITEMS[x].n + ' ×' + f.out[x]).join('<br>') || 'Belum ada') + '</div>' +
+    '<button class="btn gold wide" data-do="fget" data-k="' + k + '" ' + (nOut ? '' : 'disabled') + '>📦 Ambil hasil ke Stor (' + nOut + ')</button><button class="btn wide" data-do="fload" data-k="' + k + '" ' + (CART.path.length ? 'disabled' : '') + '>🚃 Muat bahan dari Stor & hantar gerabak</button>';
+}
+function cartHtml() {
+  const c = CS().load, own = Object.keys(ITEMS).filter(i => (S.inv[i] || 0) > 0 && !LEGK.includes(i));
+  return '<p style="margin:0 0 6px">Muatan: <b>' + cartN() + '/' + CART_CAP + '</b>. Kutip hasil dari ladang, muat bahan dari Stor, kemudian hantar ke kilang yang sesuai.</p>' +
+    '<button class="btn gold wide" data-do="ckutip">🌾 Kutip hasil ladang (⚡1 setiap zon)</button><button class="btn wide" data-do="cpergi">📍 Pergi ke zon kilang</button>' +
+    (Object.keys(c).length ? '<div class="cust"><b>Dalam gerabak</b><br>' + Object.keys(c).map(x => ITEMS[x].e + ' ' + ITEMS[x].n + ' ×' + c[x]).join('<br>') + '<button class="btn red wide" data-do="cclr">Kosongkan ke Stor</button></div>' : '<div class="cust">Gerabak kosong</div>') +
+    '<p style="margin:8px 0 2px"><b>Hantar ke kilang</b></p>' + FACK.map(k => { const a = facAccept(k), ok = Object.keys(c).some(x => a[x] && c[x] > 0); return '<button class="btn wide" style="margin-top:6px" data-do="csend" data-k="' + k + '" ' + (ok && !CART.path.length ? '' : 'disabled') + '>' + FAC[k].e + ' ' + FAC[k].n + '</button>'; }).join('') +
+    '<p style="margin:10px 0 2px"><b>Muat dari Stor</b></p>' + (own.map(i => '<div class="row"><div class="ic">' + ITEMS[i].e + '</div><div class="tx"><b>' + ITEMS[i].n + '</b><small>Stor: ' + S.inv[i] + '</small></div><button class="btn" data-do="cadd" data-k="' + i + '" data-n="5">＋5</button> <button class="btn gold" data-do="cadd" data-k="' + i + '" data-n="999">Semua</button></div>').join('') || '<p>Stor kosong.</p>');
+}
+function drawFac(k) {
+  const { gx, gy, w, d } = BLD[k], F = FAC[k] || DEP, f = FAC[k] ? fc(k) : { bin: {}, out: {} }, busy = Object.keys(f.bin).some(x => f.bin[x] > 0), outN = Object.keys(f.out).some(x => f.out[x] > 0);
+  poly([P(gx - .1, gy - .1), P(gx + w + .15, gy - .1), P(gx + w + .15, gy + d + .3), P(gx - .1, gy + d + .3)], 'rgba(0,0,0,.2)');
+  box(gx, gy, w, d, 28, F.c, shade(F.c, .88), shade(F.c, .7));
+  faceL(gx, gy, w, d, .08, .3, 8, 22, glow()); faceL(gx, gy, w, d, .4, .6, 2, 18, '#4a3a2a'); faceL(gx, gy, w, d, .7, .92, 8, 22, glow()); faceR(gx, gy, w, d, .25, .75, 8, 22, glow());
+  box(gx - .1, gy - .1, w + .2, d + .2, 4, '#7a4a38', '#653b2c', '#4f2e22', 28); box(gx + w - .6, gy + .25, .35, .35, 16, '#8a4a38', '#753d2d', '#5e3023', 32);
+  if (busy) { const sp = P(gx + w - .4, gy + .4, 52); for (let i = 0; i < 3; i++) { const q = (tm * .8 + i / 3) % 1; ell(sp[0] + q * 8 + Math.sin(tm + i) * 2, sp[1] - q * 22, 3 + q * 4, 3 + q * 4, 'rgba(235,235,235,' + .6 * (1 - q) + ')'); } }
+  const nm = P(gx + w / 2, gy + d, 40); ctx.font = 'bold 8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#2a1a0a'; ctx.fillText(F.e + ' ' + F.n.toUpperCase(), nm[0], nm[1]);
+  if (outN) { const b = P(gx + w / 2, gy + d / 2, 70); indicators.push([b[0], b[1], '📦', true]); }
+}
+function drawCart() {
+  const [cx, cy] = P(CART.x, CART.y), bob = CART.path.length ? Math.sin(tm * 14) : 0;
+  ell(cx, cy + 2, 18, 5, 'rgba(0,0,0,.2)'); poly([[cx - 14, cy - 6 + bob], [cx + 14, cy - 6 + bob], [cx + 11, cy - 16 + bob], [cx - 11, cy - 16 + bob]], '#8a5a35', 'rgba(0,0,0,.3)');
+  if (cartN() > 0) { ell(cx, cy - 19 + bob, 11, 5, '#e2c36a'); ell(cx - 4, cy - 22 + bob, 6, 4, '#7bbf5a'); ell(cx + 5, cy - 21 + bob, 5, 3.5, '#e8644a'); }
+  for (const o of [-9, 9]) { ell(cx + o, cy - 3, 5, 5, '#222'); ell(cx + o, cy - 3, 2, 2, '#999'); }
+  line(cx + 14, cy - 10 + bob, cx + 24, cy - 8, '#6b4a2c', 2); ell(cx + 28, cy - 8, 6, 5, '#c0493a'); ell(cx + 28, cy - 3, 3, 3, '#222');
+}
+const _mp2 = movePlayer; movePlayer = function (dt) { _mp2(dt); cartMove(dt); if (!paused) facTick(dt * 2.5); };
+const _sl3 = sleep; sleep = function (a) { facTick(600); _sl3(a); };
 
 /* ================= LOOP ================= */
 let last = performance.now(), saveT = 0;
