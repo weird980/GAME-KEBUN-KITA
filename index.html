@@ -68,6 +68,7 @@ input{user-select:text;-webkit-user-select:text}
   <button data-a="stor">🎒<span>Stor</span></button>
   <button data-a="ternak">🐄<span>Ternak</span></button>
   <button data-a="gerabak">🚃<span>Gerabak</span></button>
+  <button data-a="bandar">🏙️<span>Bandar</span></button>
   
 <button data-a="tidur">😴<span>Tidur</span></button>
     <button data-a="online">🏆<span>Online</span></button>
@@ -300,7 +301,7 @@ function zoomAt(sx, sy, ns) {
 }
 function clampCam() {
   const cx = ((BX0 + BX1) / 2) * cam.s + cam.x, cy = ((BY0 + BY1) / 2) * cam.s + cam.y;
-  const cl = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi); cam.x = cl(cam.x, VW * .9 - BX1 * cam.s, VW * .1 - BX0 * cam.s); cam.y = cl(cam.y, VH * .9 - BY1 * cam.s, VH * .1 - BY0 * cam.s);
+  const cl = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi); cam.x = cl(cam.x, VW * .9 - 3500 * cam.s, VW * .1 + 2000 * cam.s); cam.y = cl(cam.y, VH * .9 - 1300 * cam.s, VH * .1 + 1500 * cam.s);
 }
 const toWorld = (sx, sy) => ({ x: (sx - cam.x) / cam.s, y: (sy - cam.y) / cam.s });
 
@@ -831,6 +832,9 @@ if (k === 'pekerja') h = skillHtml() + h;
 if (k === 'pancing') { title = '🎣 Memancing'; h = fishHtml(); }
   if (k === 'wakaf') { title = '🛖 Wakaf Kampung'; h = wakafHtml(); }
   if (k === 'ternak') { title = '🐄 Ternakan'; h = TZ.filter(z => S.unlocked[z]).map(z => '<button class="btn wide" style="margin:0 0 6px" data-do="fp" data-z="' + z + '">👁️ Masuk ' + ZONES[z].n + '</button>').join('') + ternakHtml(); }
+  if (k === 'tamu') { title = '🧑 Orang kampung'; h = tamuHtml(arg); }
+  if (k === 'istana') { title = '👑 Istana Diraja'; h = istanaHtml(); }
+  if (k === 'bandar') { title = '🏙️ Bandar & Kawasan'; h = bandarHtml(); }
   if (FAC[k]) { title = FAC[k].n; h = facHtml(k); }
   if (k === 'gerabak' || k === 'depoh') { title = '🚃 Gerabak'; h = cartHtml(); }
   if ((k === 'plant' || k === 'info') && !FP.on) h = '<button class="btn wide" style="margin:0 0 6px" data-do="fp" data-z="' + arg.zone + '">👁️ Masuk ' + ZONES[arg.zone].n + ' (pandangan)</button>' + h;
@@ -895,6 +899,11 @@ case 'plant': doPlant(cur.arg, d.k); break;
     case 'csend': cartDeliver(d.k); break;
     case 'ckutip': kutipRun(); break;
     case 'cpergi': closeSheet(); camTo(30, 6, 1); break;
+    case 'vjawab': vJawab(+d.i); break;
+    case 'vjual': vJual(); break;
+    case 'vtolak': vTolak(); break;
+    case 'icalon': royalSend(); break;
+    case 'goto': closeSheet(); camTo(+d.x, +d.y, 1); break;
   }
 });
 $('shX').addEventListener('click', () => { if (cur && cur.k === 'help') S.seen = true; closeSheet(); });
@@ -1322,6 +1331,7 @@ function render() {
   items.push({ d: player.x + player.y + .01, f: () => { const [cx, cy] = P(player.x, player.y); person(cx, cy, PLAYER_LOOK, player.face, player.moving); } });
   GATES.forEach(g => items.push({ d: g.x + g.y + 1.5, f: () => drawGate(g) }));
   items.push({ d: CART.x + CART.y + .3, f: drawCart });
+  VIS.forEach(v => items.push({ d: v.x + v.y + .2, f: () => drawVis(v) }));
   items.sort((a, b) => a.d - b.d); indicators.length = 0; items.forEach(i => i.f());
   indicators.forEach(i => bubble(i[0], i[1], i[2], i[3]));
   ambience();
@@ -1928,6 +1938,113 @@ function drawCart() {
 }
 const _mp2 = movePlayer; movePlayer = function (dt) { _mp2(dt); cartMove(dt); if (!paused) facTick(dt * 2.5); };
 const _sl3 = sleep; sleep = function (a) { facTick(600); _sl3(a); };
+
+/* v16 */
+const CITY = [], PPL = [], PAL = ['#e8d9c0', '#c9d6e8', '#e0e0e0', '#d8c9e0', '#c8e0d0', '#f0e0b8', '#b8c8d8'];
+const addB = (gx, gy, w, d, h, col, kind) => CITY.push({ gx, gy, w, d, h, col, kind, z: gx + gy + (w + d) / 2 });
+for (let bx = -12; bx < 42; bx += 6) for (let by = -30; by < -6; by += 6) { const dist = Math.hypot(bx - 15, by + 13); addB(bx + 1, by + 1, 4, 4, 14 + Math.max(0, 90 - dist * 5) * (.4 + rnd(bx, by, 3) * .6), PAL[Math.floor(rnd(bx, by, 4) * PAL.length)], 'tower'); }
+for (let bx = 39; bx < 60; bx += 7) for (const by of [-2, 7]) addB(bx, by, 5, 5, 12 + rnd(bx, by, 5) * 10, ['#b9c2cc', '#c9c3b5', '#aab8c4'][Math.floor(rnd(bx, by, 6) * 3)], 'fac');
+for (let bx = -40; bx < -8; bx += 4) for (let by = -22; by < 1; by += 4) if (rnd(bx, by, 6) > .15) addB(bx + .6, by + .6, 2.4, 2.4, 7 + rnd(bx, by, 7) * 4, ['#f2e3c3', '#e8cfa8', '#f0f0e0', '#dcc9a8'][Math.floor(rnd(bx, by, 8) * 4)], 'house');
+addB(-19, 4, 6, 4, 48, '#f4f1ea', 'hotel'); [-29, -25.5, -22, -18.5, -15, -11.5].forEach(x => addB(x, 10.5, 2.2, 2.2, 8, '#efe0b8', 'villa'));
+addB(-9, 6, 1, 1, 0, '#fff', 'wheel'); addB(-31, 11, 1.4, 1.4, 40, '#f5f5f5', 'light'); addB(-6, -45, 1, 1, 0, '#fff', 'palace'); CITY[CITY.length - 1].z = -33;
+for (let i = 0; i < 18; i++) addB(-30 + i * 1.4, 12.4 - (i % 2) * .7, 0, 0, 0, '#fff', 'umb');
+for (let i = 0; i < 8; i++) addB(-30 + i * 3.4, 9.2, 0, 0, 0, '#fff', 'palm');
+CITY.sort((a, b) => a.z - b.z);
+for (let i = 0; i < 26; i++) { const h = i % 2 === 0; PPL.push({ car: true, h, line: h ? 6 * (-5 + (i * 7) % 5) + (i % 4 < 2 ? .25 : .65) : 6 * (-2 + (i * 3) % 9) + (i % 4 < 2 ? .25 : .65), a: h ? -12 : -30, len: h ? 54 : 24, spd: 2 + (i % 3) * .6, ph: i * 9.7, rev: i % 3 === 0, col: ['#d9534f', '#3d8fd1', '#f0ad4e', '#e8e8e8', '#4caf50', '#444444'][i % 6] }); }
+const SH = ['#d9534f', '#3d8fd1', '#b56fc4', '#4caf50', '#f0ad4e', '#e07aa8', '#2fa4a0'], HT = ['songkok', 'caping', 'tudung', 'topi'];
+const mkP = (h, line, a, len, i) => PPL.push({ h, line, a, len, spd: .5 + (i % 4) * .15, ph: i * 5.3, rev: i % 2 === 0, shirt: SH[i % 7], pants: '#35435a', hat: HT[i % 4] });
+for (let i = 0; i < 44; i++) { const h = i % 2 === 0; mkP(h, h ? 6 * (-5 + (i * 3) % 5) + (i % 4 < 2 ? .08 : .9) : 6 * (-2 + (i * 5) % 9) + (i % 4 < 2 ? .08 : .9), h ? -12 : -30, h ? 54 : 24, i); }
+for (let i = 0; i < 14; i++) mkP(true, 9.6 + (i % 3) * .9, -30, 24, i + 3);
+for (let i = 0; i < 10; i++) mkP(false, 5.4 + (i % 2) * 2, -46, 14, i + 1);
+const pPos = p => { const s = (tm * p.spd + p.ph) % p.len, u = p.rev ? p.len - s : s; return p.h ? [p.a + u, p.line] : [p.line, p.a + u]; };
+function wins(gx, gy, w, d, h) { ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 2; ctx.setLineDash([2, 4]); ctx.beginPath(); for (let z = 6; z < h - 3; z += 7) { const a = P(gx, gy + d, z), c = P(gx + w, gy + d, z), e = P(gx + w, gy, z); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(e[0], e[1]); } ctx.stroke(); ctx.setLineDash([]); }
+function drawIstana() {
+  const g = '#e9c46a', cr = '#f3ead2', bx = (x, y, w, d, h, z) => box(x, y, w, d, h, cr, shade(cr, .92), shade(cr, .75), z);
+  bx(-6, -44, 6, 6, 22); bx(12, -44, 6, 6, 22); bx(0, -45, 12, 7, 32);
+  for (let i = 0; i < 4; i++) { faceL(0, -45, 12, 7, .08 + i * .07, .13 + i * .07, 10, 24, '#7fb3c9'); faceL(0, -45, 12, 7, .67 + i * .07, .72 + i * .07, 10, 24, '#7fb3c9'); }
+  faceL(0, -45, 12, 7, .42, .58, 0, 20, '#6b4a2c'); box(4, -38.4, 4, 1.4, 3, '#d9d0b8', '#c4bba3', '#a9a089');
+  for (const tx of [-6.9, 16.9]) { box(tx, -44.6, 1.8, 1.8, 50, '#f0e6c8', '#e0d6b8', '#c4b998'); const c = P(tx + .9, -43.7, 50); poly([[c[0] - 10, c[1]], [c[0] + 10, c[1]], [c[0], c[1] - 28]], g, 'rgba(0,0,0,.2)'); }
+  for (const [dx, dz, rx, ry] of [[6, 38, 26, 20], [-3, 22, 13, 11], [15, 22, 13, 11]]) { const c = P(dx, -41.5, dz); ell(c[0], c[1] - ry * .6, rx, ry, g); ell(c[0] - rx * .2, c[1] - ry * .9, rx * .5, ry * .45, shade(g, 1.15)); }
+  const s = P(6, -41.5, 62); line(s[0], s[1], s[0], s[1] - 26, g, 3); const fw = Math.sin(tm * 3) * 2; poly([[s[0], s[1] - 26], [s[0] + 22, s[1] - 22 + fw], [s[0], s[1] - 14]], '#f2c14a', 'rgba(0,0,0,.25)');
+  const f = P(6, -31, 0); ell(f[0], f[1], 18, 8, '#8ecae6'); ell(f[0], f[1] - 2, 10, 5, '#cfeaf5'); line(f[0], f[1] - 2, f[0], f[1] - 16, '#cfeaf5', 2);
+  for (const gxg of [4.6, 7.4]) { const q = P(gxg, -36.8); person(q[0], q[1], { shirt: '#c0392b', pants: '#222', hat: 'songkok' }, 1, false); }
+}
+function cityDraw(b) {
+  const { gx, gy, w, d, h, col } = b, k = b.kind, tp = shade(col, 1.08), lf = shade(col, .92), rt = shade(col, .75);
+  if (k === 'palace') return drawIstana();
+  if (k === 'umb') { const [x, y] = P(gx, gy); line(x, y, x, y - 16, '#8a6a43', 2); ell(x, y - 17, 10, 5, ['#e8453c', '#f4c430', '#3d8fd1', '#58b655'][Math.floor(rnd(gx, gy, 1) * 4)]); return; }
+  if (k === 'palm') { const [x, y] = P(gx, gy); line(x, y, x + 3, y - 34, '#8a6a43', 4); for (let i = 0; i < 6; i++) { const a = i * 1.05 + Math.sin(tm + gx) * .1; ell(x + 3 + Math.cos(a) * 10, y - 34 + Math.sin(a) * 4, 11, 3.5, '#3f9c48', a); } return; }
+  if (k === 'wheel') { const [x, y] = P(gx, gy, 64); line(x, y, x - 20, y + 64, '#555', 3); line(x, y, x + 20, y + 64, '#555', 3); ctx.strokeStyle = '#d8d8e0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 42, 0, 6.28); ctx.stroke(); for (let i = 0; i < 8; i++) { const a = tm * .2 + i * .785; line(x, y, x + Math.cos(a) * 42, y + Math.sin(a) * 42, '#aab', 1.5); ell(x + Math.cos(a) * 42, y + Math.sin(a) * 42 + 5, 6, 5, ['#e8453c', '#f4c430', '#3d8fd1', '#58b655'][i % 4]); } ell(x, y, 5, 5, '#e8453c'); return; }
+  if (k === 'light') { box(gx, gy, w, d, h, '#f5f5f5', '#ece8e8', '#cfc8c8'); for (const z of [10, 26]) box(gx - .05, gy - .05, w + .1, d + .1, 6, '#e0453a', '#c0392b', '#a93226', z); const t = P(gx + w / 2, gy + d / 2, h + 6); ell(t[0], t[1], 7, 6, 'rgba(255,230,120,' + (.6 + .4 * Math.sin(tm * 3)) + ')'); return; }
+  box(gx, gy, w, d, h, tp, lf, rt);
+  if (k === 'tower') { wins(gx, gy, w, d, h); box(gx + w * .3, gy + d * .3, w * .35, d * .35, 4, '#999', '#888', '#777', h); if (h > 70) { const a = P(gx + w / 2, gy + d / 2, h + 4); line(a[0], a[1], a[0], a[1] - 22, '#777', 1.5); if (Math.sin(tm * 4) > 0) ell(a[0], a[1] - 22, 2, 2, '#f33'); } }
+  else if (k === 'fac') { wins(gx, gy, w, d, h * .6); box(gx - .1, gy - .1, w + .2, d + .2, 2, '#7d8793', '#6a747f', '#58616b', h); box(gx + w - 1.2, gy + .5, .9, .9, 14, '#8a4a38', '#753d2d', '#5e3023', h); if (rnd(gx, gy, 9) > .4) { const s = P(gx + w - .75, gy + .95, h + 14); for (let i = 0; i < 3; i++) { const q = (tm * .7 + i / 3) % 1; ell(s[0] + q * 10, s[1] - q * 26, 3 + q * 5, 3 + q * 5, 'rgba(225,225,225,' + .6 * (1 - q) + ')'); } } }
+  else if (k === 'house') gable(gx, gy, w, d, h, 7, ['#b5532e', '#a0412d', '#3d6fa0'][Math.floor(rnd(gx, gy, 2) * 3)], .25);
+  else if (k === 'villa') gable(gx, gy, w, d, h, 6, '#c9a24a', .25);
+  else if (k === 'hotel') { wins(gx, gy, w, d, h); box(gx, gy, w, d, 4, '#3d8fd1', '#2f78b3', '#25609a', h); const t = P(gx + w / 2, gy + d, h + 8); ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText('RESORT PANTAI', t[0], t[1]); }
+}
+function drawCity() {
+  const it = [], pad = 240 * cam.s, vis = (gx, gy, m) => { const q = P(gx, gy), sx = q[0] * cam.s + cam.x, sy = q[1] * cam.s + cam.y, e = pad * (m || 1); return sx > -e && sx < VW + e && sy > -e * 1.6 && sy < VH + e; };
+  CITY.forEach(b => { if (vis(b.gx + b.w / 2, b.gy + b.d / 2, b.kind === 'palace' ? 3 : 1)) it.push({ z: b.z, f: () => cityDraw(b) }); });
+  PPL.forEach(p => { const [x, y] = pPos(p); if (!vis(x, y)) return; it.push({ z: x + y, f: () => { if (p.car) { const a = p.h ? .9 : .45, c = p.h ? .45 : .9; box(x - a / 2, y - c / 2, a, c, 5, shade(p.col, 1.1), shade(p.col, .9), shade(p.col, .72)); box(x - a / 4, y - c / 4, a / 2, c / 2, 3, '#a9d0e6', '#8fb7cf', '#7aa0b8', 5); } else { const q = P(x, y); person(q[0], q[1], p, p.rev ? -1 : 1, true); } } }); });
+  it.sort((a, b) => a.z - b.z); it.forEach(i => i.f());
+}
+function scenery() {
+  const A = -45, B = 60, rc = (x0, y0, x1, y1, c) => poly([P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)], c);
+  rc(A, A, B, 13, '#6aa84f'); rc(A, 13, B, 14, '#e8d7a2'); rc(A, 14, B, B, '#359fbd');
+  [[-40, -30, 170, 90], [10, -50, 200, 100], [50, -40, 170, 80], [-10, -52, 150, 70]].forEach(([gx, gy, w, h]) => { const q = P(gx, gy); ctx.beginPath(); ctx.moveTo(q[0] - w, q[1]); ctx.quadraticCurveTo(q[0], q[1] - h * 2, q[0] + w, q[1]); ctx.fillStyle = '#4c8a45'; ctx.fill(); });
+  rc(-10, -46, 22, -30, '#6fb352'); rc(-7, -44, 19, -33, '#e6dcc3'); rc(5, -34, 8, -30, '#d9c27a');
+  rc(-13, -31, 43, -5, '#a9a8a2'); rc(-13, -5, 43, 0, '#78b05a');
+  for (let x = -12; x <= 42; x += 6) rc(x, -31, x + 1, -5, '#55585c'); for (let y = -30; y <= -6; y += 6) rc(-13, y, 43, y + 1, '#55585c');
+  rc(6, -33, 7, 0, '#55585c'); rc(-45, 5, 0, 6, '#55585c'); rc(36, 5, B, 6, '#55585c'); rc(-45, 10, 0, 11, '#55585c'); rc(36, 10, B, 11, '#55585c');
+  rc(37, -3, B, 13, '#9d9a92'); rc(37, 5, B, 6, '#55585c'); rc(-41, -23, -7, 3, '#8fbf6a'); for (let x = -40; x < -8; x += 4) rc(x, -23, x + .6, 3, '#8b8b86'); for (let y = -22; y < 3; y += 4) rc(-41, y, -7, y + .6, '#8b8b86');
+  rc(-31, 10, -4, 14, '#ecd9a0'); rc(-31, 9.2, -4, 10, '#c19a5b'); rc(-22, 3, -2, 9, '#cfc7b0');
+  for (let i = 0; i < 3; i++) { const q = P(((tm * .5 + i * 20) % 60) - 30, 17 + i * 2); poly([[q[0] - 16, q[1] - 4], [q[0] + 16, q[1] - 4], [q[0] + 10, q[1] + 4], [q[0] - 10, q[1] + 4]], '#8a5a35'); line(q[0], q[1] - 4, q[0], q[1] - 28, '#6b4a2c', 2); poly([[q[0] + 2, q[1] - 27], [q[0] + 16, q[1] - 9], [q[0] + 2, q[1] - 9]], '#fff6dc'); }
+  drawCity();
+}
+/* ===== ORANG KAMPUNG ===== */
+const VIS = [], VN = ['Pak Abu', 'Mak Cik Leha', 'Kak Yah', 'Cikgu Rahim', 'Pak Long', 'Abang Rafi', 'Nenek Som', 'Adik Wawa', 'Tok Imam', 'Kak Ros']; let vAcc = 20, vId = 0;
+function vNew() {
+  const r = Math.random(), name = VN[Math.floor(Math.random() * VN.length)];
+  if (r < .4) { const cs = Object.keys(DEF).filter(k => DEF[k].type === 'crop'), k = cs[Math.floor(Math.random() * cs.length)], d = DEF[k].days, o = [d]; for (let i = 1; o.length < 3; i++) [d + i, d - i].forEach(x => { if (x > 0 && o.length < 3 && !o.includes(x)) o.push(x); }); o.sort(() => Math.random() - .5); return { name, t: 'tanya', k, d, o }; }
+  const pool = r < .8 ? ['telur', 'telurit', 'ikan', 'tilapia', 'udang', 'kambing', 'arnab'] : ['sambal', 'keropok', 'kuih', 'tapai', 'rendang', 'beras', 'minyak'], k = pool[Math.floor(Math.random() * pool.length)];
+  return { name, t: r < .8 ? 'beli' : 'pelancong', k, q: 1 + Math.floor(Math.random() * (k === 'kambing' || k === 'arnab' ? 2 : 6)) };
+}
+function visTick(dt) {
+  vAcc += dt; if (vAcc > 50 && VIS.length < 3) { vAcc = 0; const v = vNew(); v.id = ++vId; v.x = -1; v.y = 10.5; v.tx = 9.5 + VIS.length * 1.5; v.life = 100; v.shirt = SH[vId % 7]; v.hat = HT[vId % 4]; VIS.push(v); sfx('klik'); }
+  VIS.forEach(v => { v.life -= dt; const tx = v.life > 0 ? v.tx : -2; v.mv = Math.abs(tx - v.x) > .05; v.x += clamp(tx - v.x, -2 * dt, 2 * dt); v.face = tx > v.x ? 1 : -1; });
+  for (let i = VIS.length - 1; i >= 0; i--) if (VIS[i].life <= 0 && VIS[i].x < -1.5) VIS.splice(i, 1);
+}
+function drawVis(v) { const [cx, cy] = P(v.x, v.y); person(cx, cy, { shirt: v.shirt, pants: '#35435a', hat: v.hat }, v.face || 1, v.mv); if (v.life > 0 && !v.mv) bubble(cx, cy - 46, '💬', true); }
+const vPay = v => r1(price(v.k) * v.q * (v.t === 'pelancong' ? 1.8 : 1.4));
+function tamuHtml(v) {
+  if (!v || !VIS.includes(v) || v.life <= 0) return '<p>Dia dah pergi.</p>';
+  if (v.t === 'tanya') return '<div class="cust">🧑 <b>' + v.name + '</b>: "Berapa hari ' + DEF[v.k].n + ' nak masak ya?"</div>' + v.o.map((n, i) => '<button class="btn wide" style="margin-top:6px" data-do="vjawab" data-i="' + i + '">' + n + ' hari</button>').join('');
+  const it = ITEMS[v.k], have = S.inv[v.k] || 0;
+  return '<div class="cust">🧑 <b>' + v.name + '</b>' + (v.t === 'pelancong' ? ' (pelancong)' : '') + ' nak beli ' + it.e + ' ' + it.n + ' ×' + v.q + '<br><small>Stor anda: ' + have + ' · Bayaran RM' + fm(vPay(v)) + '</small></div><button class="btn gold wide" data-do="vjual" ' + (have >= v.q ? '' : 'disabled') + '>Jual RM' + fm(vPay(v)) + '</button><button class="btn red wide" data-do="vtolak">Tolak</button>';
+}
+function vJawab(i) { const v = cur.arg; if (!v || !VIS.includes(v)) return; if (v.o[i] === v.d) { S.money = r1(S.money + 20); S.rep = (S.rep || 0) + 1; toast('✅ Betul! ' + v.name + ' bagi RM20'); sfx('duit'); } else toast('❌ Sebenarnya ' + v.d + ' hari. Tak apa.'); v.life = 0; save(); checkGoals(); closeSheet(); }
+function vJual() { const v = cur.arg; if (!v || !VIS.includes(v) || (S.inv[v.k] || 0) < v.q) return; const pay = vPay(v); S.inv[v.k] -= v.q; S.money = r1(S.money + pay); S.stats.sold += v.q; S.rep = (S.rep || 0) + 2; v.life = 0; toast('💰 +RM' + fm(pay)); sfx('duit'); save(); checkGoals(); closeSheet(); }
+function vTolak() { if (cur.arg) cur.arg.life = 0; closeSheet(); }
+/* ===== ISTANA & BANDAR ===== */
+function royalNow() {
+  let r = S.royal; if (!r || S.day > r.due) { const want = RECIPES.map(x => x.k).sort(() => Math.random() - .5).slice(0, 3).map(k => [k, 10 + Math.floor(Math.random() * 16)]); r = S.royal = { want, due: S.day + 8, done: false, pay: Math.round(want.reduce((a, [k, q]) => a + ITEMS[k].p * q, 0) * 2.5) }; save(); } return r;
+}
+function istanaHtml() {
+  const r = royalNow(); if (r.done) return '<div class="cust">👑 Tempahan diraja siap. Tempahan baru selepas Hari ' + r.due + '.</div>';
+  return '<p style="margin:0 0 6px">Sultan memerlukan bekalan untuk jamuan negara. Barang dari kilang anda sesuai.</p><div class="cust"><b>👑 Tempahan Diraja</b> (sebelum habis Hari ' + r.due + ')<br>' + r.want.map(([k, q]) => ITEMS[k].e + ' ' + ITEMS[k].n + ' ' + (S.inv[k] || 0) + '/' + q).join('<br>') + '<button class="btn gold wide" data-do="icalon" ' + (r.want.every(([k, q]) => (S.inv[k] || 0) >= q) ? '' : 'disabled') + '>Hantar, dapat RM' + r.pay + ' + 20 ★</button></div>';
+}
+function royalSend() { const r = royalNow(); if (r.done || !r.want.every(([k, q]) => (S.inv[k] || 0) >= q)) return; r.want.forEach(([k, q]) => { S.inv[k] -= q; }); S.money = r1(S.money + r.pay); S.star = (S.star || 0) + 20; r.done = true; toast('👑 Sultan berkenan! +RM' + r.pay); sfx('goal'); save(); checkGoals(); drawSheet(); }
+const DEST = [['👑 Istana & Taman Diraja', 6, -38], ['🏙️ Bandar Makmur', 18, -16], ['🏭 Perindustrian Besar', 48, 4], ['🏖️ Pantai Pelancongan', -16, 8], ['🏘️ Perumahan Rakyat', -24, -8], ['🌾 Kebun Kampung', 17, 6]];
+function bandarHtml() { return '<p style="margin:0 0 6px">Reputasi kampung: <b>' + (S.rep || 0) + '</b> · ★ ' + (S.star || 0) + '<br>Orang kampung datang bertanya atau membeli hasil. Ketik gelembung 💬 berhampiran kedai. Ketik istana untuk tempahan diraja.</p>' + DEST.map(([n, x, y]) => '<button class="btn wide" style="margin-top:6px" data-do="goto" data-x="' + x + '" data-y="' + y + '">' + n + '</button>').join(''); }
+let pDn = null;
+cv.addEventListener('pointerdown', e => { pDn = { x: e.clientX, y: e.clientY }; });
+cv.addEventListener('pointerup', e => {
+  if (paused || FP.on || FV.on || !pDn || Math.hypot(e.clientX - pDn.x, e.clientY - pDn.y) > 14) return; const w = toWorld(e.clientX, e.clientY);
+  for (const v of VIS) { if (v.life <= 0) continue; const q = P(v.x, v.y); if (Math.hypot(w.x - q[0], w.y - (q[1] - 20)) < 24) { show('tamu', v); return; } }
+  const q = P(6, -40, 25); if (Math.hypot(w.x - q[0], w.y - q[1]) < 150) show('istana');
+});
+const _mp3 = movePlayer; movePlayer = function (dt) { _mp3(dt); if (!paused) visTick(dt); };
 
 /* ================= LOOP ================= */
 let last = performance.now(), saveT = 0;
