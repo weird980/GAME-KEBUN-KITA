@@ -2243,6 +2243,226 @@ function tapTempat(w) {
   });
 })();
 
+/* v19 */
+(function () {
+  const FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  const WW = 200, WH = 140;
+  const ISL = [{ x: 35, y: 58, r: 6 }, { x: 150, y: 75, r: 8 }, { x: 120, y: 115, r: 6 }];
+  const REEF = [{ x: 55, y: 30, r: 8 }, { x: 110, y: 28, r: 7 }, { x: 165, y: 35, r: 9 }, { x: 30, y: 88, r: 7 }, { x: 35, y: 58, r: 12 }, { x: 150, y: 75, r: 14 }, { x: 120, y: 115, r: 11 }];
+  const RC = [{ x0: 0, x1: WW, y0: -8, y1: 5.8 }, { x0: 78.5, x1: 81.5, y0: 5.8, y1: 26 }, { x0: 70, x1: 90, y0: 24, y1: 27.5 }];
+  const clm = (v, a, b) => Math.max(a, Math.min(b, v));
+  const nearPt = (r, px, py) => ({ x: clm(px, r.x0, r.x1), y: clm(py, r.y0, r.y1) });
+  const walk = (px, py) => { let b = null, bd = 1e9; RC.forEach(r => { const p = nearPt(r, px, py), d = Math.hypot(p.x - px, p.y - py); if (d < bd) { bd = d; b = p; b.d = d; } }); return b; };
+  const zone = (px, py) => { for (const r of REEF) if (Math.hypot(px - r.x, py - r.y) < r.r) return 'terumbu'; return py < 20 ? 'jeti' : py < 45 ? 'cetek' : py < 80 ? 'dalam' : 'palung'; };
+  const ZN = { jeti: '🏖️ Perairan Jeti', cetek: '🌊 Laut Cetek', dalam: '🌌 Laut Dalam', palung: '🕳️ Palung Dalam', terumbu: '🪸 Terumbu Karang' };
+
+  /* Hasil laut baru */
+  const NEW = { selar: ['🐟', 'Ikan Selar', 1.1], bawal: ['🐟', 'Ikan Bawal', 1.6], sotong: ['🦑', 'Sotong', 2], ketam: ['🦀', 'Ketam', 2.5], kerapu: ['🐠', 'Ikan Kerapu', 3.5], tenggiri: ['🐟', 'Ikan Tenggiri', 3], jenahak: ['🐠', 'Ikan Jenahak', 4], bawalemas: ['🐡', 'Bawal Emas', 5], tuna: ['🐟', 'Ikan Tuna', 8], layaran: ['🗡️', 'Ikan Layaran', 14], todak: ['🗡️', 'Ikan Todak', 12], jerung: ['🦈', 'Anak Jerung', 25], mutiara: ['🦪', 'Tiram Mutiara', 30] };
+  const baseP = () => (ITEMS.ikan && ITEMS.ikan.p) || (ITEMS.tilapia && ITEMS.tilapia.p) || 6;
+  Object.keys(NEW).forEach(k => { if (!ITEMS[k]) ITEMS[k] = Object.assign({}, ITEMS.ikan || ITEMS.tilapia || {}, { e: NEW[k][0], n: NEW[k][1], p: Math.round(baseP() * NEW[k][2] * 10) / 10 }); });
+  const FISHK = ['ikan', 'tilapia', 'udang'].concat(Object.keys(NEW));
+  const TB = {
+    jeti: [['ikan', 40], ['tilapia', 25], ['udang', 20], ['selar', 15]],
+    cetek: [['selar', 30], ['ikan', 20], ['bawal', 20], ['sotong', 15], ['ketam', 15]],
+    dalam: [['tenggiri', 35], ['jenahak', 25], ['bawalemas', 15], ['tuna', 15], ['sotong', 10]],
+    palung: [['tuna', 30], ['jenahak', 20], ['layaran', 20], ['todak', 15], ['jerung', 8], ['mutiara', 7]],
+    terumbu: [['kerapu', 30], ['ketam', 25], ['sotong', 20], ['udang', 15], ['mutiara', 10]]
+  };
+  function pick(z) { const t = TB[z].filter(a => ITEMS[a[0]]), tot = t.reduce((s, a) => s + a[1], 0); let r = Math.random() * tot; for (const a of t) { r -= a[1]; if (r <= 0) return a[0]; } return t[0][0]; }
+
+  /* Keadaan */
+  const PL = { x: 80, y: 3, mode: 'kaki', face: 1, mv: false }, BT = { x: 75.5, y: 16, h: Math.PI / 2, v: 0 };
+  let TG = null, FS = null, CP = [], WK = [], on = false, raf = 0, last = 0, tAcc = 0, sig = '', mkOpen = false;
+  const CAM = { x: 80, y: 6 };
+  const SHD = []; for (let i = 0; i < 50; i++) SHD.push({ x: Math.random() * WW, y: 8 + Math.random() * 130, v: .6 + Math.random() * 1.2, d: Math.random() < .5 ? 1 : -1 });
+
+  /* DOM */
+  const sty = document.createElement('style');
+  sty.textContent = '#lt19{position:fixed;inset:0;z-index:99999;background:#0a2748;display:none;touch-action:none;font:15px/1.35 system-ui,sans-serif;color:#2a2f27;-webkit-user-select:none;user-select:none}#lt19 canvas{position:absolute;inset:0;width:100%;height:100%}#lt19 .hd{position:absolute;left:10px;right:10px;top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center;pointer-events:none}#lt19 .hd b{background:rgba(20,38,31,.88);color:#f3eedc;padding:8px 14px;border-radius:999px;font-size:16px}#lt19 .hd i{flex:1}#lt19 .x{pointer-events:auto;background:#d9534f;color:#fff;border:0;border-radius:999px;padding:9px 16px;font:700 15px system-ui}#lt19 .bar{position:absolute;left:10px;right:10px;bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;pointer-events:none}#lt19 .bar>button{pointer-events:auto}#lt19 .hint{width:100%;text-align:center;color:#fff;font-size:13px;text-shadow:0 1px 3px #000}#lt19 .a{border:0;border-radius:14px;padding:13px 18px;background:#2f7d5f;color:#fff;font:700 16px system-ui;box-shadow:0 3px 10px rgba(0,0,0,.4)}#lt19 .a.g{background:#e0a21b;animation:lt19p .4s infinite alternate}#lt19 .a.r{background:#8a3b36}#lt19 .a.big{padding:16px 30px;font-size:19px}@keyframes lt19p{to{transform:scale(1.1)}}#lt19 .mk{position:absolute;left:0;right:0;bottom:0;max-height:62%;overflow:auto;background:#fff6dc;padding:14px;border-radius:18px 18px 0 0;box-sizing:border-box;display:none;box-shadow:0 -4px 20px rgba(0,0,0,.45)}#lt19 .cu{background:#fff;border-radius:10px;padding:10px;margin:8px 0}#lt19 .b{display:block;width:100%;margin-top:6px;padding:12px;border:0;border-radius:10px;background:#2f7d5f;color:#fff;font:700 15px system-ui}#lt19 .b.g{background:#c9962a}';
+  document.head.appendChild(sty);
+  const el = document.createElement('div'); el.id = 'lt19';
+  el.innerHTML = '<canvas></canvas><div class="hd"><b id="zn19"></b><i></i><b id="rm19"></b><button class="x" data-lt="keluar">Keluar ✕</button></div><div class="bar" id="bar19"></div><div class="mk" id="mk19"></div>';
+  document.body.appendChild(el);
+  const cvs = el.querySelector('canvas'), x = cvs.getContext('2d'), bar = el.querySelector('#bar19'), mk = el.querySelector('#mk19'), zn = el.querySelector('#zn19'), rm = el.querySelector('#rm19');
+  function resize() { const d = devicePixelRatio || 1; cvs.width = innerWidth * d; cvs.height = innerHeight * d; x.setTransform(d, 0, 0, d, 0, 0); }
+  addEventListener('resize', () => { if (on) resize(); });
+
+  /* Logik */
+  const dockD = () => walk(BT.x, BT.y).d;
+  function cast() {
+    let bx, by;
+    if (PL.mode === 'bot') { bx = BT.x + Math.cos(BT.h + Math.PI / 2) * 2.8; by = BT.y + Math.sin(BT.h + Math.PI / 2) * 2.8; }
+    else { bx = PL.x + (PL.x <= 80 ? -2.8 : 2.8); by = PL.y + (PL.y > 24 ? 3 : 0); }
+    const z = zone(bx, by), deep = z === 'palung' ? 1 : z === 'dalam' ? .7 : .3;
+    FS = { st: 'tunggu', t: 0, w: 1.5 + Math.random() * 3.2, win: 1.5 - deep * .5, bx, by, z };
+  }
+  function reel() {
+    if (!FS) return;
+    if (FS.st === 'tunggu') { pop('🎣', 'Terlalu awal!'); FS.t = 0; FS.w = 1.5 + Math.random() * 3; return; }
+    if (FS.st !== 'gigit') return;
+    const k = pick(FS.z), it = ITEMS[k]; S.inv[k] = (S.inv[k] || 0) + 1; S.fishTotal = (S.fishTotal || 0) + 1;
+    pop(it.e, it.n + '! RM' + fm(price(k))); try { sfx('duit'); save(); checkGoals(); } catch (e) { }
+    FS.st = 'tunggu'; FS.t = 0; FS.w = 1.5 + Math.random() * 3.2;
+  }
+  function pop(e, txt) { CP.push({ e, txt, t: 0 }); }
+  function step(dt) {
+    tAcc += dt;
+    SHD.forEach(s => { s.x += s.v * s.d * dt; if (s.x > WW + 4) s.x = -4; if (s.x < -4) s.x = WW + 4; });
+    CP.forEach(c => c.t += dt); CP = CP.filter(c => c.t < 2.2);
+    WK.forEach(w => w.l -= dt); WK = WK.filter(w => w.l > 0);
+    PL.mv = false;
+    if (FS) {
+      FS.t += dt;
+      if (FS.st === 'tunggu' && FS.t >= FS.w) { FS.st = 'gigit'; FS.t = 0; try { sfx('klik'); navigator.vibrate && navigator.vibrate(80); } catch (e) { } }
+      else if (FS.st === 'gigit' && FS.t > FS.win) { pop('💨', 'Ikan lepas!'); FS.st = 'tunggu'; FS.t = 0; FS.w = 1.5 + Math.random() * 3; }
+    } else if (PL.mode === 'kaki') {
+      if (TG) { const dx = TG.x - PL.x, dy = TG.y - PL.y, d = Math.hypot(dx, dy); if (d < .1) TG = null; else { const k = Math.min(d, 6.5 * dt) / d; PL.x += dx * k; PL.y += dy * k; PL.mv = true; if (Math.abs(dx) > .05) PL.face = dx < 0 ? -1 : 1; const w = walk(PL.x, PL.y); PL.x = w.x; PL.y = w.y; } }
+    }
+    if (PL.mode === 'bot') {
+      if (TG) {
+        const dx = TG.x - BT.x, dy = TG.y - BT.y, d = Math.hypot(dx, dy); if (d < .5) TG = null;
+        else { let da = Math.atan2(dy, dx) - BT.h; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; BT.h += clm(da, -3 * dt, 3 * dt); const vt = d > 4 ? 10 : d * 2.5 + .5; BT.v += (vt - BT.v) * Math.min(1, dt * 3); }
+      } else BT.v *= Math.max(0, 1 - dt * 3);
+      if (FS) BT.v = 0;
+      BT.x += Math.cos(BT.h) * BT.v * dt; BT.y += Math.sin(BT.h) * BT.v * dt;
+      ISL.forEach(i => { const d = Math.hypot(BT.x - i.x, BT.y - i.y); if (d < i.r + 1.5) { BT.x = i.x + (BT.x - i.x) / d * (i.r + 1.5); BT.y = i.y + (BT.y - i.y) / d * (i.r + 1.5); } });
+      BT.x = clm(BT.x, 1, WW - 1); BT.y = clm(BT.y, 7.5, WH - 1); PL.x = BT.x; PL.y = BT.y; PL.mv = BT.v > .5;
+      if (BT.v > 2 && Math.random() < dt * 14) WK.push({ x: BT.x - Math.cos(BT.h) * 1.8, y: BT.y - Math.sin(BT.h) * 1.8, l: 1 });
+    }
+    const W = innerWidth, H = innerHeight, u = Math.max(16, Math.min(W, H) / 17), hx = W / 2 / u, hy = H / 2 / u;
+    CAM.x += (PL.x - CAM.x) * Math.min(1, dt * 5); CAM.y += (PL.y - CAM.y) * Math.min(1, dt * 5);
+    CAM.x = 2 * hx >= WW ? WW / 2 : clm(CAM.x, hx, WW - hx); CAM.y = clm(CAM.y, -10 + hy, WH - hy);
+  }
+
+  /* Lukisan */
+  function draw(t) {
+    const W = innerWidth, H = innerHeight, u = Math.max(16, Math.min(W, H) / 17), X = a => (a - CAM.x) * u + W / 2, Y = a => (a - CAM.y) * u + H / 2;
+    const em = (e, wx, wy, sz, fl) => { x.save(); x.translate(X(wx), Y(wy) - sz * u * .42); if (fl) x.scale(fl, 1); x.font = (sz * u) + 'px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(e, 0, 0); x.restore(); };
+    const sh = (wx, wy, sz) => { x.fillStyle = 'rgba(0,0,0,.2)'; x.beginPath(); x.ellipse(X(wx), Y(wy), sz * u * .32, sz * u * .12, 0, 0, 6.3); x.fill(); };
+    const txt = (s, wx, wy, sz, col) => { x.font = 'bold ' + (sz * u) + 'px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = col; x.fillText(s, X(wx), Y(wy)); };
+    const gr = x.createLinearGradient(0, Y(6), 0, Y(WH));
+    [[0, '#8be3e8'], [.1, '#55c8dc'], [.2, '#3aa7c9'], [.35, '#2c86b3'], [.55, '#1d5f94'], [.75, '#123e68'], [1, '#0a2748']].forEach(([o, c]) => gr.addColorStop(o, c));
+    x.fillStyle = gr; x.fillRect(0, 0, W, H);
+    /* ombak */
+    x.strokeStyle = 'rgba(255,255,255,.13)'; x.lineWidth = 2;
+    for (let wy = 8; wy < WH; wy += 3.2) { const sy = Y(wy); if (sy < -10 || sy > H + 10) continue; x.beginPath(); for (let i = 0; i <= W; i += 24) { const yy = sy + Math.sin(t * 1.3 + (i + CAM.x * u) * .04 + wy) * 3; i ? x.lineTo(i, yy) : x.moveTo(i, yy); } x.stroke(); }
+    /* palung */
+    x.fillStyle = 'rgba(0,10,30,.3)'; x.beginPath(); x.ellipse(X(100), Y(108), 55 * u, 17 * u, 0, 0, 6.3); x.fill();
+    /* terumbu */
+    REEF.forEach((r, i) => { x.fillStyle = 'rgba(130,235,200,.3)'; x.beginPath(); x.arc(X(r.x), Y(r.y), r.r * u, 0, 6.3); x.fill(); for (let k = 0; k < 6; k++) { const a = k * 1.05 + i, rr = r.r * (.45 + (k % 3) * .17); em(k % 2 ? '🪸' : '🌿', r.x + Math.cos(a) * rr, r.y + Math.sin(a) * rr * .8, 1.1); } em('🐠', r.x + Math.sin(t * .7 + i) * r.r * .6, r.y + Math.cos(t * .5 + i) * r.r * .4, .9, Math.cos(t * .7 + i) > 0 ? 1 : -1); });
+    /* pulau */
+    ISL.forEach(i => { x.fillStyle = '#ecd9a0'; x.beginPath(); x.arc(X(i.x), Y(i.y), i.r * u, 0, 6.3); x.fill(); x.fillStyle = '#5faa4c'; x.beginPath(); x.arc(X(i.x), Y(i.y), i.r * u * .72, 0, 6.3); x.fill(); em('🌴', i.x - i.r * .3, i.y, 2.2); em('🌴', i.x + i.r * .3, i.y + i.r * .2, 2); em('🪨', i.x + i.r * .5, i.y - i.r * .3, 1.2); });
+    /* bayang ikan */
+    SHD.forEach(s => { const sy = Y(s.y), sx = X(s.x); if (sx < -30 || sx > W + 30 || sy < -30 || sy > H + 30) return; const sz = (.35 + s.y / 140 * .8) * u; x.fillStyle = 'rgba(0,20,50,.22)'; x.beginPath(); x.ellipse(sx, sy, sz, sz * .38, 0, 0, 6.3); x.fill(); x.beginPath(); x.moveTo(sx - s.d * sz, sy); x.lineTo(sx - s.d * sz * 1.6, sy - sz * .4); x.lineTo(sx - s.d * sz * 1.6, sy + sz * .4); x.fill(); });
+    /* penanda zon */
+    [[100, 14, 'PERAIRAN JETI'], [100, 33, 'LAUT CETEK'], [100, 62, 'LAUT DALAM'], [100, 100, 'PALUNG DALAM']].forEach(a => txt(a[2], a[0], a[1], 2.2, 'rgba(255,255,255,.2)'));
+    [20, 45, 80].forEach(by => { for (let bx = 10; bx < WW; bx += 26) em('🔴', bx, by + Math.sin(t * 1.5 + bx) * .15, .9); });
+    /* darat */
+    x.fillStyle = '#7bbf5a'; x.fillRect(0, Y(-30), W, Y(1.2) - Y(-30)); x.fillStyle = '#ecd9a0'; x.fillRect(0, Y(1.2), W, Y(5.8) - Y(1.2));
+    x.fillStyle = 'rgba(255,255,255,.75)'; x.beginPath(); x.moveTo(0, Y(5.8)); for (let i = 0; i <= W; i += 16) x.lineTo(i, Y(5.8) + Math.sin(t * 2 + i * .05) * 3 + 3); x.lineTo(W, Y(5.8) - 2); x.lineTo(0, Y(5.8) - 2); x.fill();
+    x.fillStyle = '#f4e9d0'; x.fillRect(X(72), Y(-3), 16 * u, 4.6 * u); x.fillStyle = '#c0504d'; x.fillRect(X(71.5), Y(-5), 17 * u, 2.2 * u); txt('PUSAT PERIKANAN', 80, -3.9, .8, '#fff');
+    x.fillStyle = '#6b4a2c'; x.fillRect(X(79), Y(-.6), 2 * u, 2.2 * u); x.fillStyle = '#9ad1e8'; x.fillRect(X(74), Y(-1.8), 2 * u, 1.4 * u); x.fillRect(X(84), Y(-1.8), 2 * u, 1.4 * u);
+    em('🧊', 75, 3.4, 1.3); em('🐟', 85.5, 3.2, 1.3); em('🛒', 68, 3.3, 1.4); em('🌴', 62, 2, 2.4); em('🌴', 98, 2.2, 2.4); em('🛖', 56, 2.6, 2.2); em('🎣', 90.5, 3, 1.2);
+    /* jeti */
+    RC.slice(1).forEach(r => { x.fillStyle = '#a97c50'; x.fillRect(X(r.x0), Y(r.y0), (r.x1 - r.x0) * u, (r.y1 - r.y0) * u); x.strokeStyle = '#8a6238'; x.lineWidth = 1.5; x.beginPath(); for (let yy = r.y0; yy < r.y1; yy += .8) { x.moveTo(X(r.x0), Y(yy)); x.lineTo(X(r.x1), Y(yy)); } x.stroke(); x.strokeStyle = '#5e4026'; x.lineWidth = 3; x.strokeRect(X(r.x0), Y(r.y0), (r.x1 - r.x0) * u, (r.y1 - r.y0) * u); });
+    [10, 17, 23].forEach(yy => { em('🏮', 78.2, yy, 1); em('🏮', 81.8, yy, 1); }); em('🏮', 70.5, 26, 1); em('🏮', 89.5, 26, 1); txt('🎣 JETI PERIKANAN', 80, 28.6, .7, '#fff');
+    /* bot */
+    WK.forEach(w => { x.fillStyle = 'rgba(255,255,255,' + (w.l * .5) + ')'; x.beginPath(); x.ellipse(X(w.x), Y(w.y), (1.3 - w.l) * u * .9 + 3, (1.3 - w.l) * u * .5 + 2, 0, 0, 6.3); x.fill(); });
+    x.save(); x.translate(X(BT.x), Y(BT.y)); x.rotate(BT.h); const s = u;
+    x.fillStyle = 'rgba(0,0,0,.2)'; x.beginPath(); x.ellipse(.2 * s, .3 * s, 2 * s, .9 * s, 0, 0, 6.3); x.fill();
+    x.fillStyle = '#f6f4ee'; x.strokeStyle = '#c0392b'; x.lineWidth = Math.max(2, s * .12);
+    x.beginPath(); x.moveTo(2 * s, 0); x.quadraticCurveTo(1.4 * s, .95 * s, -1.2 * s, .9 * s); x.lineTo(-1.8 * s, .7 * s); x.lineTo(-1.8 * s, -.7 * s); x.lineTo(-1.2 * s, -.9 * s); x.quadraticCurveTo(1.4 * s, -.95 * s, 2 * s, 0); x.closePath(); x.fill(); x.stroke();
+    x.fillStyle = '#3d8fd1'; x.fillRect(-.9 * s, -.5 * s, s, s); x.fillStyle = '#555'; x.fillRect(-1.95 * s, -.2 * s, .35 * s, .4 * s); x.restore();
+    /* pemain */
+    const by0 = Math.abs(Math.sin(t * 12)) * (PL.mv ? .08 : 0);
+    if (PL.mode === 'bot') em('🧑‍🌾', BT.x, BT.y - by0, 1.2); else { sh(PL.x, PL.y, 1.2); em('🧑‍🌾', PL.x, PL.y - by0, 1.4, PL.face); }
+    /* pancing */
+    if (FS) {
+      const bob = FS.st === 'gigit' ? Math.sin(t * 40) * .15 : Math.sin(t * 3) * .08, fx = X(FS.bx), fy = Y(FS.by + bob);
+      x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(X(PL.x), Y(PL.y) - u * .9); x.quadraticCurveTo((X(PL.x) + fx) / 2, Math.min(Y(PL.y), fy) - u * 1.2, fx, fy); x.stroke();
+      x.strokeStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.ellipse(fx, fy, u * (.4 + (t * 1.2 % 1) * .8), u * (.2 + (t * 1.2 % 1) * .4), 0, 0, 6.3); x.stroke();
+      x.fillStyle = '#fff'; x.beginPath(); x.arc(fx, fy, u * .22, 0, 6.3); x.fill(); x.fillStyle = '#e8453c'; x.beginPath(); x.arc(fx, fy - u * .08, u * .17, 0, 3.14, true); x.fill();
+      if (FS.st === 'gigit') em('❗', FS.bx, FS.by - .6, 1.6);
+    }
+    CP.forEach(c => { const a = 1 - c.t / 2.2; x.globalAlpha = Math.max(0, a); em(c.e, PL.x, PL.y - 1.4 - c.t * 1.2, 2); txt(c.txt, PL.x, PL.y - 3.8 - c.t * 1.2, .8, '#fff'); x.globalAlpha = 1; });
+  }
+
+  /* UI */
+  function ui() {
+    const f = FS, nB = Math.hypot(PL.x - BT.x, PL.y - BT.y) < 7, dk = dockD() < 5.5, z = zone(PL.mode === 'bot' ? BT.x : PL.x, PL.mode === 'bot' ? BT.y : PL.y), sg = PL.mode + '|' + (f ? f.st : '') + '|' + nB + '|' + dk + '|' + (PL.y < 10);
+    zn.textContent = ZN[z] + ' · ' + Math.round(Math.max(1, (PL.y - 6) * 1.1)) + 'm'; rm.textContent = 'RM' + fm(S.money);
+    if (sg === sig) return; sig = sg; let h = '';
+    if (f) h = '<div class="hint">' + (f.st === 'gigit' ? 'Ikan makan umpan! Tarik cepat!' : 'Tunggu umpan dimakan...') + '</div>' + '<button class="a big' + (f.st === 'gigit' ? ' g' : '') + '" data-lt="tarik">' + (f.st === 'gigit' ? '❗ TARIK!' : '🎣 Tarik') + '</button><button class="a r" data-lt="henti">Berhenti</button>';
+    else if (PL.mode === 'bot') h = '<div class="hint">Ketik mana-mana kawasan laut untuk belayar</div><button class="a big" data-lt="pancing">🎣 Pancing di sini</button>' + (dk ? '<button class="a" data-lt="turun">⚓ Turun ke jeti</button>' : '');
+    else { h = '<div class="hint">' + (PL.y > 6.5 ? 'Anda di jeti: boleh memancing, atau naik bot ke laut dalam' : 'Ketik jeti untuk berjalan ke laut') + '</div>'; if (PL.y > 6.5) h += '<button class="a big" data-lt="pancing">🎣 Pancing</button>'; if (nB) h += '<button class="a" data-lt="naik">⛵ Naik bot</button>'; if (PL.y < 10) h += '<button class="a" data-lt="pasar">🏪 Pasar Ikan</button>'; }
+    bar.innerHTML = h;
+  }
+  function market() {
+    const ks = FISHK.filter(k => ITEMS[k] && (S.inv[k] || 0) > 0);
+    let h = '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">🏪 Pasar Ikan Pusat Perikanan</b><button class="b" style="width:auto;margin:0;padding:6px 14px;background:#888" data-lt="tutup">✕</button></div><div class="cu">Hasil laut dibeli dengan harga +25%. Wang: RM' + fm(S.money) + '</div>';
+    if (!ks.length) h += '<div class="cu">Awak belum ada hasil laut. Pergi memancing dulu.</div>';
+    ks.forEach(k => { const hv = S.inv[k], u1 = r1(price(k) * 1.25); h += '<div class="cu">' + ITEMS[k].e + ' <b>' + ITEMS[k].n + '</b> ×' + hv + '<br><small>RM' + fm(u1) + ' seekor</small><button class="b" data-lt="jual" data-k="' + k + '" data-q="1">Jual 1</button><button class="b g" data-lt="jual" data-k="' + k + '" data-q="all">Jual semua (RM' + fm(r1(u1 * hv)) + ')</button></div>'; });
+    mk.innerHTML = h; mk.style.display = 'block'; mkOpen = true; bar.style.display = 'none';
+  }
+  function act(a, d) {
+    if (a === 'keluar') leave();
+    else if (a === 'tarik') reel();
+    else if (a === 'henti') { FS = null; sig = ''; }
+    else if (a === 'pancing') { if (PL.mode === 'kaki' && PL.y < 6.5) return; TG = null; cast(); sig = ''; }
+    else if (a === 'naik') { PL.mode = 'bot'; TG = null; sig = ''; try { sfx('klik'); } catch (e) { } }
+    else if (a === 'turun') { const w = walk(BT.x, BT.y); PL.mode = 'kaki'; PL.x = w.x; PL.y = w.y; TG = null; BT.v = 0; sig = ''; }
+    else if (a === 'pasar') market();
+    else if (a === 'tutup') { mk.style.display = 'none'; mkOpen = false; bar.style.display = 'flex'; sig = ''; }
+    else if (a === 'jual') {
+      const k = d.k, hv = S.inv[k] || 0, q = d.q === 'all' ? hv : Math.min(1, hv); if (q <= 0) return;
+      const pay = r1(price(k) * q * 1.25); S.inv[k] -= q; S.money = r1(S.money + pay); if (S.stats) S.stats.sold = (S.stats.sold || 0) + q;
+      try { sfx('duit'); save(); checkGoals(); } catch (e) { } market();
+    }
+  }
+  el.addEventListener('click', e => { const b = e.target.closest('[data-lt]'); if (b) act(b.dataset.lt, b.dataset); });
+  cvs.addEventListener('pointerup', e => {
+    if (!on || mkOpen) return; const u = Math.max(16, Math.min(innerWidth, innerHeight) / 17), wx = (e.clientX - innerWidth / 2) / u + CAM.x, wy = (e.clientY - innerHeight / 2) / u + CAM.y;
+    if (FS) { if (FS.st === 'gigit') reel(); return; }
+    if (PL.mode === 'kaki') TG = walk(wx, wy);
+    else if (wy > 7.5) TG = { x: clm(wx, 1, WW - 1), y: clm(wy, 7.5, WH - 1) };
+  });
+  function loop(ts) { if (!on) return; const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts; step(dt); draw(ts / 1000); ui(); raf = requestAnimationFrame(loop); }
+  function enter() { on = true; FS = null; TG = null; sig = ''; mk.style.display = 'none'; mkOpen = false; bar.style.display = 'flex'; el.style.display = 'block'; resize(); CAM.x = PL.x; CAM.y = PL.y; last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); try { sfx('klik'); } catch (e) { } }
+  function leave() { on = false; FS = null; el.style.display = 'none'; cancelAnimationFrame(raf); if (PL.mode === 'bot') { /* bot tinggal di laut */ } try { sfx('klik'); } catch (e) { } }
+  window.laut19 = enter;
+
+  /* Pintu masuk: butang bar bawah, menu Bandar, ketik jeti */
+  function addBtn() { const b = document.querySelector('[data-a="bandar"]') || document.querySelector('[data-a="gerabak"]'); if (!b || document.querySelector('[data-a="laut"]')) return !!document.querySelector('[data-a="laut"]'); const n = b.cloneNode(false); n.setAttribute('data-a', 'laut'); n.innerHTML = '🎣<span>Laut</span>'; b.parentNode.insertBefore(n, b.nextSibling); return true; }
+  let tries = 0; (function w() { if (!addBtn() && tries++ < 20) setTimeout(w, 400); })();
+  document.addEventListener('click', e => { const b = e.target.closest('[data-a="laut"],[data-do="laut"]'); if (!b) return; e.stopPropagation(); e.preventDefault(); try { closeSheet(); } catch (er) { } enter(); }, true);
+  const _bh2 = bandarHtml; bandarHtml = function () { return _bh2() + '<button class="btn gold wide" style="margin-top:10px" data-do="laut">🎣 Pusat Perikanan &amp; Laut (bot, laut dalam)</button>'; };
+  if (typeof DEST !== 'undefined') DEST.push(['🎣 Jeti Perikanan', 30, 24]);
+  cv.addEventListener('pointerup', e => {
+    if (on || paused || FP.on || FV.on || !pDn || Math.hypot(e.clientX - pDn.x, e.clientY - pDn.y) > 14) return; const w = toWorld(e.clientX, e.clientY);
+    for (const [gx, gy, r] of [[30, 24, 80], [27, 33, 90]]) { const q = P(gx, gy); if (Math.hypot(w.x - q[0], w.y - q[1]) < r) { enter(); return; } }
+  });
+
+  /* Peta utama: jeti, pusat perikanan, laut dalam, terumbu, pulau */
+  function mboat(gx, gy, col) { const q = P(gx, gy); poly([[q[0] - 20, q[1] - 3], [q[0] + 20, q[1] - 3], [q[0] + 13, q[1] + 6], [q[0] - 13, q[1] + 6]], '#f6f4ee', col || '#c0392b'); poly([[q[0] - 6, q[1] - 12], [q[0] + 8, q[1] - 12], [q[0] + 8, q[1] - 3], [q[0] - 6, q[1] - 3]], '#3d8fd1'); }
+  const _sc = scenery;
+  scenery = function () {
+    poly([P(-110, 14), P(130, 14), P(130, 150), P(-110, 150)], '#359fbd');
+    _sc();
+    poly([P(-110, 30), P(130, 30), P(130, 50), P(-110, 50)], 'rgba(20,100,150,.2)'); poly([P(-110, 50), P(130, 50), P(130, 150), P(-110, 150)], 'rgba(10,55,105,.38)');
+    let q = P(10, 82); ell(q[0], q[1], 300, 95, 'rgba(0,15,40,.3)');
+    for (const [gx, gy, r] of [[-20, 38, 7], [46, 44, 6], [14, 66, 5]]) { q = P(gx, gy); ell(q[0], q[1], r * 22, r * 11, 'rgba(130,235,200,.3)'); }
+    for (const [gx, gy] of [[-25, 56], [60, 70]]) { q = P(gx, gy); ell(q[0], q[1], 60, 30, '#ecd9a0'); ell(q[0], q[1] - 5, 44, 22, '#5faa4c'); line(q[0], q[1] - 8, q[0] + 3, q[1] - 42, '#8a6a43', 4); for (let i = 0; i < 5; i++) ell(q[0] + 3 + Math.cos(i * 1.3) * 12, q[1] - 42 + Math.sin(i * 1.3) * 4, 13, 4, '#3f9c48', i * 1.3); }
+    poly([P(29, 13.5), P(31, 13.5), P(31, 32), P(29, 32)], '#a97c50', '#5e4026'); poly([P(24, 32), P(36, 32), P(36, 35), P(24, 35)], '#a97c50', '#5e4026');
+    ctx.strokeStyle = '#8a6238'; ctx.lineWidth = 1; ctx.beginPath(); for (let y = 14; y < 32; y += 1.2) { const a = P(29, y), b = P(31, y); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); } ctx.stroke();
+    for (let y = 14; y < 32; y += 3) for (const gx of [29, 31]) { q = P(gx, y); ell(q[0], q[1], 3, 2, '#5e4026'); }
+    box(25, 32.3, 4.6, 2.4, 7, '#f1e6cc', '#e2d6b8', '#c9bc9c'); gable(25, 32.3, 4.6, 2.4, 7, 6, '#c0504d', .25); box(32, 32.5, 3, 2, 5, '#dfe9f2', '#cfdbe6', '#b4c3d2'); gable(32, 32.5, 3, 2, 5, 4, '#3d8fd1', .25);
+    q = P(27.3, 32.3, 17); ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText('PUSAT PERIKANAN', q[0], q[1]);
+    mboat(27.6, 22, '#c0392b'); mboat(32.6, 26, '#2f78b3');
+    for (let i = 0; i < 2; i++) { const gx = 30 + (i ? 45 : -38) * Math.sin(tm * .05 + i * 2), gy = 55 + 30 * Math.sin(tm * .04 + i * 2.5) + i * 20; q = P(gx, gy); ell(q[0] - 24, q[1] + 2, 18, 4, 'rgba(255,255,255,.3)'); mboat(gx, gy, i ? '#2f78b3' : '#c0392b'); }
+  };
+})();
+
+
 /* ================= LOOP ================= */
 let last = performance.now(), saveT = 0;
 function frame(now) {
