@@ -2463,6 +2463,222 @@ function tapTempat(w) {
 })();
 
 
+/* v20 */
+(function () {
+  const rmf = n => 'RM' + Math.round(n).toLocaleString('en-US');
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const one = a => a[Math.floor(Math.random() * a.length)];
+  const clm = (v, a, b) => Math.max(a, Math.min(b, v));
+  const ORIG = {}; Object.keys(ITEMS).forEach(k => { if (typeof ITEMS[k].p === 'number') ORIG[k] = ITEMS[k].p; });
+  const LOOT = { permata: ['💎', 'Permata', 600], jongkong: ['🪙', 'Jongkong Emas', 1500], artifak: ['🏺', 'Artifak Purba', 900], pedang: ['🗡️', 'Pedang Raja Todak', 5000] };
+  Object.keys(LOOT).forEach(k => { if (!ITEMS[k]) ITEMS[k] = Object.assign({}, ITEMS.ikan || {}, { e: LOOT[k][0], n: LOOT[k][1], p: LOOT[k][2] }); });
+  const AS = [
+    { id: 'kedai', n: 'Kedai Runcit Bandar', e: '🏪', c: 8000, i: 260, u: 40, d: 'Pendapatan stabil, risiko kecil.' },
+    { id: 'rumah', n: 'Rumah Sewa Rakyat', e: '🏘️', c: 15000, i: 500, u: 90, d: 'Sewa bulanan dari penduduk.' },
+    { id: 'jeti', n: 'Syarikat Bot Nelayan', e: '🚢', c: 40000, i: 1400, u: 300, sea: 1, d: 'Hasil laut, terjejas bila ribut.' },
+    { id: 'hotel', n: 'Resort Pantai', e: '🏨', c: 60000, i: 2100, u: 450, sea: 1, d: 'Pelancong ramai waktu pesta, tutup bila ribut.' },
+    { id: 'kilang', n: 'Kilang Pemprosesan', e: '🏭', c: 90000, i: 3300, u: 700, d: 'Untung besar, kos penyelenggaraan tinggi.' },
+    { id: 'pasar', n: 'Pasar Raya Besar', e: '🛍️', c: 120000, i: 4600, u: 1000, d: 'Pesaing selalu cuba rampas pelanggan.' },
+    { id: 'menara', n: 'Menara Perniagaan', e: '🏙️', c: 250000, i: 9500, u: 2200, d: 'Simbol kejayaan. Untung paling tinggi.' }
+  ];
+  const LM = [1, 1.7, 2.6], UM = [1, 1.4, 2];
+  const GEAR = { bot: ['⛵ Naik taraf Bot', [15000, 40000, 90000, 180000, 350000]], sonar: ['📡 Sonar', [10000, 30000, 80000]], selam: ['🤿 Peralatan Selam', [12000, 35000, 90000]], kru: ['👥 Kru Berpengalaman', [8000, 25000, 70000]] };
+  const DX = [
+    { id: 'gua', n: 'Gua Harta Karun', e: '🕳️', fuel: 1500, dg: 3, lo: 2500, hi: 9000, loot: ['permata', 'artifak'], ok: 'Gua gelap penuh peti lama!', no: 'Runtuhan batu memaksa kru berundur.' },
+    { id: 'misteri', n: 'Pulau Misteri', e: '🏝️', fuel: 3000, dg: 5, lo: 6000, hi: 20000, loot: ['permata', 'jongkong'], ok: 'Pulau berkabus menyimpan emas lama.', no: 'Kabus tebal, bot sesat dan rosak.' },
+    { id: 'lombong', n: 'Lombong Bijih Lama', e: '⛏️', fuel: 2000, dg: 4, lo: 3500, hi: 12000, loot: ['jongkong', 'artifak'], ok: 'Urat bijih kaya ditemui!', no: 'Terowong runtuh, kerja terhenti.' },
+    { id: 'bangkai', n: 'Bangkai Kapal Karam', e: '🚢', fuel: 6000, dg: 7, lo: 14000, hi: 42000, loot: ['jongkong', 'permata', 'artifak'], ok: 'Peti harta kapal lama diangkat naik!', no: 'Arus kuat menyeret peralatan selam.' }
+  ];
+  const BOSS = { id: 'todak', fuel: 10000 };
+  const MS = {
+    ikan: [t => 'Tangkap ' + t + ' hasil laut', s => (S.fishTotal || 0) - s.f, () => rnd(4, 9), t => 300 + t * 80],
+    jual: [t => 'Jual ' + t + ' barang', s => ((S.stats && S.stats.sold) || 0) - s.s, () => rnd(10, 35), t => 200 + t * 25],
+    rep: [t => 'Tambah ' + t + ' reputasi', s => (S.rep || 0) - s.r, () => rnd(3, 7), t => 400 + t * 100],
+    labur: [t => 'Beli atau naik taraf ' + t + ' aset', s => V().buys - s.b, () => 1, () => 1500],
+    exp: [t => 'Selesaikan ' + t + ' ekspedisi', s => V().exp - s.e, () => 1, () => 2000],
+    untung: [t => 'Kumpul untung ' + rmf(t), s => S.money - s.m, () => one([3000, 6000, 10000]), t => Math.round(t * .25)]
+  };
+  const CH = [
+    { w: '👴 Tuan Haji Salleh', tx: ['Anak muda, kampung ini sudah maju, tetapi wang yang tidur tidak berkembang.', 'Lihat bandar itu. Setiap bangunan menunggu orang yang berani melabur.'], ob: 'Miliki sekurang-kurangnya 1 aset', t: 1, cur: () => Object.keys(V().as).length, rw: 3000, st: 3 },
+    { w: '👩‍💼 Cik Nadia (wartawan)', tx: ['Saya tulis rencana tentang usahawan kampung. Orang kata awak pandai memancing juga?', 'Tunjukkan hasil laut awak, 20 ekor sudah cukup untuk muka depan.'], ob: 'Tangkap 20 hasil laut (jumlah keseluruhan)', t: 20, cur: () => S.fishTotal || 0, rw: 4000, st: 4 },
+    { w: '🧔 Kapten Ali', tx: ['Laut dalam menyimpan lebih daripada ikan, nak. Ada gua, pulau, bangkai kapal.', 'Siapkan bot dan kru. Cuba satu ekspedisi dulu.'], ob: 'Selesaikan 1 ekspedisi', t: 1, cur: () => V().exp, rw: 5000, st: 5 },
+    { w: '👴 Tuan Haji Salleh', tx: ['Ingat, perniagaan ada ribut dan pesaingnya. Yang bertahan ialah yang bersedia.', 'Hadapi 3 kejadian dan jangan tumbang.'], ob: 'Hadapi 3 kejadian (ribut, banjir, pesaing dan lain-lain)', t: 3, cur: () => V().ev, rw: 6000, st: 5 },
+    { w: '👩‍💼 Cik Nadia', tx: ['Pesta Laut akan tiba! Penyertaan awak bakal jadi berita besar.', 'Sertai satu pertandingan memancing sehingga ia tamat.'], ob: 'Sertai 1 Pesta Laut (dengan sekurang-kurangnya 1 tangkapan)', t: 1, cur: () => V().festDone, rw: 7000, st: 6 },
+    { w: '🧔 Kapten Ali', tx: ['Orang tua kata ada Raja Todak di palung dalam, ikan sebesar bot.', 'Kalau bot dan kru cukup kuat, cabarlah dia.'], ob: 'Kalahkan Raja Todak', t: 1, cur: () => V().boss, rw: 15000, st: 10 },
+    { w: '👑 Sultan', tx: ['Beta dengar tentang usahawan kampung yang membangunkan negeri.', 'Capai kekayaan bersih RM500,000 dan beta akan beri gelaran.'], ob: 'Kekayaan bersih RM500,000', t: 500000, cur: () => net(), rw: 25000, st: 20 },
+    { w: '🏆 Tokoh Negara', tx: ['Segala-galanya bermula daripada sebidang kebun.', 'Miliki semua aset bandar untuk jadi Tokoh Usahawan Negara.'], ob: 'Miliki semua 7 aset', t: AS.length, cur: () => Object.keys(V().as).length, rw: 100000, st: 50 }
+  ];
+  function V() {
+    const v = S.v20 = S.v20 || {};
+    if (!v.as) Object.assign(v, { as: {}, log: [], mk: {}, storm: 0, comp: {}, gear: { bot: 1, sonar: 0, selam: 0, kru: 0 }, buys: 0, exp: 0, story: 0, streak: 0, ev: 0, boss: 0, festDone: 0, expDay: {}, last: null, missDay: -1, miss: [], claimed: 0, fest: null, takaful: false, wkKey: -1, wk: null });
+    return v;
+  }
+  const val = () => Object.values(V().as).reduce((a, x) => a + x.inv, 0);
+  const net = () => S.money + val();
+  const power = () => { const g = V().gear; return g.bot * 2 + g.sonar * 2 + g.selam * 2 + g.kru * 1.5; };
+  const inc = id => { const a = V().as[id], d = AS.find(x => x.id === id); return d.i * LM[a.l - 1]; };
+  const upk = id => { const a = V().as[id], d = AS.find(x => x.id === id); return d.u * UM[a.l - 1]; };
+  const premium = () => Math.round(val() * .002);
+  const festId = () => Math.floor(S.day / 15), festOn = () => S.day % 15 >= 12;
+  function log(m) { const v = V(); v.log.unshift('Hari ' + S.day + ': ' + m); v.log.length = Math.min(v.log.length, 40); try { toast(m); } catch (e) { } }
+  const snap = () => ({ m: S.money, f: S.fishTotal || 0, s: (S.stats && S.stats.sold) || 0, r: S.rep || 0, b: V().buys, e: V().exp });
+  function applyMk() { const v = V(); Object.keys(ORIG).forEach(k => { const f = v.mk[k]; ITEMS[k].p = Math.round(ORIG[k] * (f && f.until >= S.day ? f.f : 1) * 10) / 10; }); }
+  function newMissions() {
+    const v = V(); if (v.missDay >= 0 && v.claimed < 3) v.streak = 0; v.missDay = S.day; v.claimed = 0;
+    v.miss = Object.keys(MS).sort(() => Math.random() - .5).slice(0, 3).map(k => { const t = MS[k][2](); return { k, t, s: snap(), rw: MS[k][3](t), done: false }; });
+    const wk = Math.floor(S.day / 7); if (v.wkKey !== wk) { v.wkKey = wk; v.wk = { s: snap(), done: false }; }
+  }
+  function ev() {
+    const v = V(), tk = v.takaful ? .25 : 1, keys = Object.keys(ORIG).filter(k => !LOOT[k]), r = Math.random(), own = Object.keys(v.as);
+    v.ev++;
+    if (r < .16) { v.storm = S.day + 2; log('⛈️ Ribut kuat! Aset laut tutup 2 hari' + (own.some(i => AS.find(a => a.id === i).sea) ? '.' : ' (anda selamat, tiada aset laut).')); const c = Math.round(val() * .02 * tk); if (c > 0) { S.money = Math.max(0, S.money - c); log('Kos baiki kerosakan ' + rmf(c) + (v.takaful ? ' (Takaful tanggung 75%)' : '') + '.'); } }
+    else if (r < .28) { const ks = Object.keys(S.inv || {}).filter(k => (S.inv[k] || 0) >= 4 && ORIG[k]); let lost = 0; ks.sort(() => Math.random() - .5).slice(0, 2).forEach(k => { const q = Math.floor(S.inv[k] * .2 * tk); if (q > 0) { S.inv[k] -= q; lost += q; } }); log(lost ? '🌊 Banjir kilat! ' + lost + ' barang di stor rosak.' : '🌊 Banjir kilat, nasib baik stor selamat.'); }
+    else if (r < .4) { const ks = ['telur', 'telurit', 'kambing', 'arnab'].filter(k => (S.inv[k] || 0) >= 3); let lost = 0; ks.forEach(k => { const q = Math.floor(S.inv[k] * .25 * tk); S.inv[k] -= q; lost += q; }); if (lost) log('🦠 Wabak penyakit haiwan! ' + lost + ' unit ternakan hilang.'); else { const c = Math.round(500 * tk); S.money = Math.max(0, S.money - c); log('🦠 Wabak penyakit, kos pemeriksaan ' + rmf(c) + '.'); } }
+    else if (r < .52 && own.length) { const id = one(own), d = AS.find(a => a.id === id); v.comp[id] = S.day + 6; log('🏴 Pesaing buka ' + d.n.toLowerCase() + ' berhampiran! Untung ' + d.n + ' turun 35% selama 6 hari. Boleh buat kempen di tab Aset.'); }
+    else if (r < .62) { const k = one(keys), f = Math.random() < .5 ? .6 : 1.5; v.mk[k] = { f, until: S.day + 4 }; applyMk(); log((f < 1 ? '📉 Harga ' : '📈 Harga ') + (ITEMS[k].n || k) + (f < 1 ? ' jatuh 40%' : ' naik 50%') + ' selama 4 hari.'); }
+    else if (r < .7) { const c = Math.round(S.money * .015 * tk); S.money = Math.max(0, S.money - c); log('🧾 Pemeriksaan audit! Denda ' + rmf(c) + '.'); }
+    else if (r < .8) { const c = rnd(2000, 6000); S.money += c; log('🎁 Geran kerajaan untuk usahawan kampung ' + rmf(c) + '!'); }
+    else if (r < .9) { v.tour = S.day + 3; log('🧳 Rombongan pelancong besar tiba! Untung kedai, resort dan bot naik 40% selama 3 hari.'); }
+    else { const c = Math.round(S.money * .01) + 500; S.money = Math.max(0, S.money - c); log('🦹 Kecurian di stor! Hilang ' + rmf(c) + '.'); }
+    S.money = Math.round(S.money * 10) / 10;
+  }
+  function dayOnce(d) {
+    const v = V(); let n = 0;
+    Object.keys(v.as).forEach(id => {
+      const def = AS.find(a => a.id === id); let i = inc(id);
+      if (def.sea && v.storm >= d) i = 0; if (v.comp[id] >= d) i *= .65; if (v.tour >= d && ['kedai', 'hotel', 'jeti'].includes(id)) i *= 1.4; if (festOn() && ['hotel', 'jeti'].includes(id)) i *= 1.3;
+      n += i - upk(id);
+    });
+    n -= premium() * (v.takaful ? 1 : 0); S.money = Math.max(0, Math.round((S.money + n) * 10) / 10);
+    v.dayNet = n;
+    if (d % 7 === 0) { const t = Math.max(200, Math.round(S.money * .02)); S.money = Math.max(0, S.money - t); log('🏛️ Cukai bandar mingguan ' + rmf(t) + '.'); }
+    if (Math.random() < .35) ev();
+    const fid = Math.floor(d / 15);
+    if (d % 15 >= 12 && (!v.fest || v.fest.id !== fid)) { v.fest = { id: fid, base: S.fishTotal || 0, end: fid * 15 + 14, done: false }; log('🎣 Pesta Laut bermula! Tangkap seberapa banyak sebelum Hari ' + v.fest.end + '.'); }
+    if (v.fest && !v.fest.done && d > v.fest.end) {
+      const me = (S.fishTotal || 0) - v.fest.base, sc = [me, rnd(6, 24), rnd(6, 24), rnd(6, 24)], rank = sc.filter(x => x > me).length;
+      v.fest.done = true; const rw = [10000, 5000, 2500, 500][rank]; S.money += rw; if (me > 0) { v.festDone++; S.star = (S.star || 0) + (rank === 0 ? 30 : 5); }
+      log('🏆 Pesta Laut tamat. Anda tangkap ' + me + ' ekor, tempat ke-' + (rank + 1) + '. Hadiah ' + rmf(rw) + '.');
+    }
+  }
+  function tick() {
+    const v = V(); if (v.last == null) { v.last = S.day; applyMk(); }
+    if (v.missDay !== S.day) newMissions();
+    if (S.day > v.last) { const n = Math.min(S.day - v.last, 10); const from = S.day - n + 1; v.last = S.day; for (let i = 0; i < n; i++) dayOnce(from + i); applyMk(); try { save(); } catch (e) { } if (OP.on) render(); }
+  }
+  const _mp4 = movePlayer; movePlayer = function (dt) { _mp4(dt); try { tick(); } catch (e) { } };
+
+  /* UI */
+  const OP = { on: false, tab: 'aset', fight: null, msg: '' };
+  const sty = document.createElement('style');
+  sty.textContent = '#op20{position:fixed;inset:0;z-index:99998;background:#14261f;display:none;color:#2a2f27;font:15px/1.4 system-ui,sans-serif}#op20 .wr{max-width:760px;margin:0 auto;height:100%;display:flex;flex-direction:column}#op20 .th{display:flex;gap:8px;align-items:center;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));color:#f3eedc}#op20 .th b{flex:1;font-size:16px}#op20 .tb{display:flex;gap:6px;padding:0 10px 8px;overflow-x:auto}#op20 .tb button{flex:none;border:0;border-radius:999px;padding:9px 14px;background:#1d352c;color:#f3eedc;font:700 14px system-ui}#op20 .tb button.on{background:#e0a21b;color:#2a2f27}#op20 .bd{flex:1;overflow:auto;background:#fff6dc;padding:12px;border-radius:18px 18px 0 0}#op20 .cu{background:#fff;border-radius:12px;padding:11px;margin:0 0 10px;box-shadow:0 1px 3px rgba(0,0,0,.12)}#op20 .b{display:inline-block;margin:6px 6px 0 0;padding:10px 14px;border:0;border-radius:10px;background:#2f7d5f;color:#fff;font:700 14px system-ui}#op20 .b.g{background:#c9962a}#op20 .b.r{background:#a8433d}#op20 .b:disabled{opacity:.4}#op20 .x{border:0;border-radius:999px;padding:9px 14px;background:#d9534f;color:#fff;font:700 14px system-ui}#op20 small{color:#666}#op20 .pg{height:8px;background:#e6dfc8;border-radius:6px;overflow:hidden;margin-top:6px}#op20 .pg i{display:block;height:100%;background:#2f7d5f}#op20 h3{margin:4px 0 8px;font-size:16px}';
+  document.head.appendChild(sty);
+  const el = document.createElement('div'); el.id = 'op20'; el.innerHTML = '<div class="wr"><div class="th"><b id="h20"></b><button class="x" data-op="tutup">Tutup ✕</button></div><div class="tb" id="tb20"></div><div class="bd" id="bd20"></div></div>'; document.body.appendChild(el);
+  const bd = el.querySelector('#bd20'), tb = el.querySelector('#tb20'), hd = el.querySelector('#h20');
+  const TABS = [['aset', '💼 Aset'], ['misi', '🎯 Misi'], ['cerita', '📖 Cerita'], ['eks', '🧭 Ekspedisi'], ['berita', '📰 Berita']];
+  const pg = (c, t) => '<div class="pg"><i style="width:' + clm(c / t * 100, 0, 100) + '%"></i></div>';
+  const bt = (a, l, x, c, dis) => '<button class="b ' + (c || '') + '" data-op="' + a + '" ' + (x || '') + (dis ? ' disabled' : '') + '>' + l + '</button>';
+  function tAset() {
+    const v = V(); let nt = 0; Object.keys(v.as).forEach(i => nt += inc(i) - upk(i)); nt -= v.takaful ? premium() : 0;
+    let h = '<div class="cu"><b>Kekayaan bersih ' + rmf(net()) + '</b><br>Anggaran untung bersih: <b>' + rmf(nt) + '/hari</b> · Nilai aset ' + rmf(val()) + '<br><small>Cukai bandar 2% wang tunai setiap 7 hari. Ribut, banjir, wabak dan pesaing boleh berlaku bila-bila masa.</small></div>';
+    h += '<div class="cu">🛡️ <b>Takaful</b> ' + (v.takaful ? '(AKTIF)' : '(tidak aktif)') + '<br><small>Premium ' + rmf(premium()) + '/hari. Kurangkan kerugian bencana dan denda 75%.</small><br>' + bt('takaful', v.takaful ? 'Batal Takaful' : 'Ambil Takaful', '', v.takaful ? 'r' : 'g') + '</div>';
+    AS.forEach(d => {
+      const a = v.as[d.id];
+      if (!a) { h += '<div class="cu">' + d.e + ' <b>' + d.n + '</b><br><small>' + d.d + '<br>Untung ' + rmf(d.i) + '/hari, kos ' + rmf(d.u) + '/hari</small><br>' + bt('beli', 'Beli ' + rmf(d.c), 'data-id="' + d.id + '"', 'g', S.money < d.c) + '</div>'; return; }
+      const fl = (d.sea && v.storm >= S.day ? ' ⛈️ditutup' : '') + (v.comp[d.id] >= S.day ? ' 🏴pesaing -35%' : ''), up = Math.round(d.c * .6 * a.l);
+      h += '<div class="cu">' + d.e + ' <b>' + d.n + '</b> · Tahap ' + a.l + '/3' + fl + '<br><small>Untung ' + rmf(inc(d.id)) + '/hari, kos ' + rmf(upk(d.id)) + '/hari</small><br>' + (a.l < 3 ? bt('naik', 'Naik taraf ' + rmf(up), 'data-id="' + d.id + '"', 'g', S.money < up) : '') + (v.comp[d.id] >= S.day ? bt('kempen', 'Kempen pemasaran ' + rmf(inc(d.id) * 5), 'data-id="' + d.id + '"', '', S.money < inc(d.id) * 5) : '') + bt('jual', 'Jual ' + rmf(a.inv * .6), 'data-id="' + d.id + '"', 'r') + '</div>';
+    });
+    return h;
+  }
+  function tMisi() {
+    const v = V(); let h = '';
+    if (festOn()) h += '<div class="cu">🎣 <b>Pesta Laut sedang berlangsung!</b> (sehingga Hari ' + (v.fest ? v.fest.end : '?') + ')<br>Tangkapan anda: <b>' + (v.fest ? (S.fishTotal || 0) - v.fest.base : 0) + '</b> ekor. Tiga pemancing saingan turut bertanding.<br><small>Hadiah: RM10,000 / 5,000 / 2,500 untuk tiga teratas.</small></div>';
+    else h += '<div class="cu">🎣 Pesta Laut seterusnya bermula Hari ' + (festId() * 15 + 12) + '. Persiapkan bot dan tangkap sebanyak mungkin.</div>';
+    h += '<h3>Misi harian · Streak ' + v.streak + ' 🔥</h3>';
+    v.miss.forEach((m, i) => { const c = Math.max(0, MS[m.k][1](m.s)); h += '<div class="cu">' + (m.done ? '✅ ' : '') + MS[m.k][0](m.t) + '<br><small>' + Math.min(c, m.t) + ' / ' + m.t + ' · Ganjaran ' + rmf(m.rw) + ' + 2 ★</small>' + pg(c, m.t) + (m.done ? '' : bt('tuntut', 'Tuntut', 'data-i="' + i + '"', 'g', c < m.t)) + '</div>'; });
+    h += '<small>Tuntut ketiga-tiga misi dalam sehari untuk tambah streak dan bonus.</small>';
+    const w = v.wk, f = Math.max(0, (S.fishTotal || 0) - w.s.f), e = Math.max(0, v.exp - w.s.e);
+    h += '<h3 style="margin-top:14px">Misi mingguan</h3><div class="cu">' + (w.done ? '✅ ' : '') + 'Tangkap 25 hasil laut dan selesaikan 2 ekspedisi<br><small>Ikan ' + Math.min(f, 25) + '/25 · Ekspedisi ' + Math.min(e, 2) + '/2 · Ganjaran RM12,000 + 10 ★</small>' + pg(Math.min(f, 25) / 25 * 50 + Math.min(e, 2) / 2 * 50, 100) + (w.done ? '' : bt('tuntutw', 'Tuntut', '', 'g', f < 25 || e < 2)) + '</div>';
+    return h;
+  }
+  function tCerita() {
+    const v = V(); let h = '';
+    for (let i = 0; i < Math.min(v.story + 1, CH.length); i++) {
+      const c = CH[i], cur = Math.min(c.cur(), c.t), cl = i < v.story;
+      h += '<div class="cu" style="' + (cl ? 'opacity:.6' : '') + '"><b>Bab ' + (i + 1) + ' · ' + c.w + '</b>' + (cl ? ' ✅' : '') + (cl ? '' : '<br>' + c.tx.map(x => '“' + x + '”').join('<br>')) + '<br><small>Matlamat: ' + c.ob + (cl ? '' : '<br>' + Math.round(cur).toLocaleString('en-US') + ' / ' + c.t.toLocaleString('en-US') + ' · Ganjaran ' + rmf(c.rw) + ' + ' + c.st + ' ★') + '</small>' + (cl ? '' : pg(cur, c.t) + bt('bab', 'Tuntut ganjaran', '', 'g', c.cur() < c.t)) + '</div>';
+    }
+    if (v.story >= CH.length) h += '<div class="cu">🏆 Tahniah! Anda sudah menamatkan semua bab cerita.</div>';
+    return h;
+  }
+  function tEks() {
+    const v = V(), P = power(); let h = '';
+    if (OP.msg) h += '<div class="cu">' + OP.msg + '</div>';
+    if (OP.fight) {
+      const f = OP.fight; h += '<div class="cu"><b>🐋 Pertarungan Raja Todak</b><br>Raja Todak ❤️ ' + Math.max(0, f.bh) + '/100' + pg(f.bh, 100) + 'Anda ❤️ ' + Math.max(0, Math.round(f.ph)) + '/' + f.pm + pg(f.ph, f.pm) + '<br><small>' + f.lg.slice(-3).join('<br>') + '</small><br>' + bt('f_serang', '⚔️ Serang', '', 'r') + bt('f_jaring', '🕸️ Jaring (50% pengsankan)', '', 'g') + bt('f_tampal', '🩹 Rawat (+20 HP)', '') + '</div>';
+      return h;
+    }
+    h += '<div class="cu">Kuasa ekspedisi: <b>' + P + '</b> (Bot ' + v.gear.bot + ', Sonar ' + v.gear.sonar + ', Selam ' + v.gear.selam + ', Kru ' + v.gear.kru + ')<br><small>Makin tinggi kuasa berbanding bahaya, makin besar peluang berjaya. Gagal = kos bahan api dan kerosakan.</small></div><h3>Naik taraf peralatan</h3>';
+    Object.keys(GEAR).forEach(k => { const lv = v.gear[k] - (k === 'bot' ? 1 : 0), cs = GEAR[k][1]; h += '<div class="cu">' + GEAR[k][0] + ' · Tahap ' + v.gear[k] + (lv >= cs.length ? ' (MAKSIMUM)' : '<br>' + bt('gear', 'Naik taraf ' + rmf(cs[lv]), 'data-k="' + k + '"', 'g', S.money < cs[lv])) + '</div>'; });
+    h += '<h3>Destinasi</h3>';
+    DX.forEach(d => { const ch = clm(.45 + (P - d.dg) * .08, .1, .95), dn = v.expDay[d.id] === S.day; h += '<div class="cu">' + d.e + ' <b>' + d.n + '</b><br><small>Bahaya ' + d.dg + ' · Kos ' + rmf(d.fuel) + ' · Ganjaran ' + rmf(d.lo) + '–' + rmf(d.hi) + ' · Peluang berjaya ' + Math.round(ch * 100) + '%</small><br>' + bt('pergi', dn ? 'Sudah ke sana hari ini' : 'Mulakan ekspedisi', 'data-id="' + d.id + '"', 'g', dn || S.money < d.fuel) + '</div>'; });
+    const bn = v.expDay.todak === S.day; h += '<div class="cu">🐋 <b>Sarang Raja Todak</b> (bos)<br><small>Kos ' + rmf(BOSS.fuel) + ' · Perlukan kuasa 8 ke atas · Ganjaran RM25,000 + Pedang Raja Todak + 40 ★ ' + (v.boss ? '· (sudah dikalahkan, boleh diulang)' : '') + '</small><br>' + bt('bos', bn ? 'Sudah dicabar hari ini' : 'Cabar Raja Todak', '', 'r', bn || S.money < BOSS.fuel || P < 8) + '</div>';
+    const lk = Object.keys(LOOT).filter(k => (S.inv[k] || 0) > 0); h += '<h3>Pedagang Antik</h3>'; if (!lk.length) h += '<div class="cu"><small>Tiada harta karun untuk dijual.</small></div>'; lk.forEach(k => h += '<div class="cu">' + ITEMS[k].e + ' ' + ITEMS[k].n + ' ×' + S.inv[k] + '<br>' + bt('jualh', 'Jual semua ' + rmf(ORIG[k] * S.inv[k]), 'data-k="' + k + '"', 'g') + '</div>');
+    return h;
+  }
+  const tBerita = () => '<div class="cu"><b>Berita & Kejadian</b></div>' + (V().log.length ? V().log.map(l => '<div class="cu">' + l + '</div>').join('') : '<div class="cu"><small>Belum ada kejadian.</small></div>');
+  function render() {
+    if (!OP.on) return; const v = V();
+    hd.textContent = '💼 Pusat Peluang · Hari ' + S.day + ' · ' + rmf(S.money);
+    tb.innerHTML = TABS.map(t => '<button data-op="tab" data-t="' + t[0] + '" class="' + (OP.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('');
+    const t = { aset: tAset, misi: tMisi, cerita: tCerita, eks: tEks, berita: tBerita }[OP.tab], sy = bd.scrollTop; bd.innerHTML = t(); bd.scrollTop = sy;
+  }
+  /* Tindakan */
+  function pay(c) { if (S.money < c) { try { toast('Wang tak cukup'); } catch (e) { } return false; } S.money = Math.round((S.money - c) * 10) / 10; return true; }
+  function done() { try { save(); checkGoals(); } catch (e) { } render(); }
+  function fightEnd(win) {
+    const v = V(); OP.fight = null;
+    if (win) { S.money += 25000; S.star = (S.star || 0) + 40; v.boss = 1; S.inv.pedang = (S.inv.pedang || 0) + 1; v.exp++; OP.msg = '🏆 Raja Todak tewas! Anda dapat RM25,000, Pedang Raja Todak dan 40 ★.'; log('🏆 Raja Todak tewas!'); }
+    else { const c = Math.round(3000 * (v.takaful ? .25 : 1)); S.money = Math.max(0, S.money - c); OP.msg = '💀 Anda tewas dan bot rosak teruk. Kos baiki ' + rmf(c) + '. Tambah kuasa dan cuba lagi.'; }
+  }
+  function act(a, d) {
+    const v = V(), f = OP.fight;
+    if (a === 'tutup') { OP.on = false; el.style.display = 'none'; return; }
+    if (a === 'tab') { OP.tab = d.t; OP.msg = ''; }
+    else if (a === 'takaful') { v.takaful = !v.takaful; }
+    else if (a === 'beli') { const x = AS.find(z => z.id === d.id); if (!v.as[x.id] && pay(x.c)) { v.as[x.id] = { l: 1, inv: x.c }; v.buys++; log('🏗️ Anda membeli ' + x.n + '!'); try { sfx('goal'); } catch (e) { } } }
+    else if (a === 'naik') { const x = AS.find(z => z.id === d.id), o = v.as[x.id], c = Math.round(x.c * .6 * o.l); if (o.l < 3 && pay(c)) { o.l++; o.inv += c; v.buys++; log('⬆️ ' + x.n + ' dinaik taraf ke tahap ' + o.l + '.'); } }
+    else if (a === 'jual') { const x = AS.find(z => z.id === d.id), o = v.as[x.id]; S.money += Math.round(o.inv * .6); delete v.as[x.id]; log('Anda menjual ' + x.n + ' dengan harga ' + rmf(o.inv * .6) + '.'); }
+    else if (a === 'kempen') { const c = inc(d.id) * 5; if (pay(c)) { delete v.comp[d.id]; log('📣 Kempen pemasaran berjaya, pesaing dikalahkan.'); } }
+    else if (a === 'tuntut') { const m = v.miss[+d.i]; if (m && !m.done && MS[m.k][1](m.s) >= m.t) { m.done = true; S.money += m.rw; S.star = (S.star || 0) + 2; v.claimed++; if (v.claimed === 3) { v.streak++; const b = 300 * v.streak; S.money += b; log('🔥 Semua misi siap! Streak ' + v.streak + ', bonus ' + rmf(b) + '.'); } try { sfx('duit'); } catch (e) { } } }
+    else if (a === 'tuntutw') { const w = v.wk; if (!w.done) { w.done = true; S.money += 12000; S.star = (S.star || 0) + 10; log('📅 Misi mingguan siap! RM12,000 + 10 ★.'); } }
+    else if (a === 'bab') { const c = CH[v.story]; if (c && c.cur() >= c.t) { S.money += c.rw; S.star = (S.star || 0) + c.st; v.story++; log('📖 Bab ' + v.story + ' tamat! ' + rmf(c.rw) + ' + ' + c.st + ' ★.'); try { sfx('goal'); } catch (e) { } } }
+    else if (a === 'gear') { const k = d.k, cs = GEAR[k][1], lv = v.gear[k] - (k === 'bot' ? 1 : 0); if (lv < cs.length && pay(cs[lv])) { v.gear[k]++; v.buys++; log(GEAR[k][0] + ' dinaik taraf.'); } }
+    else if (a === 'pergi') {
+      const x = DX.find(z => z.id === d.id), P = power(), ch = clm(.45 + (P - x.dg) * .08, .1, .95); if (v.expDay[x.id] === S.day || !pay(x.fuel)) return; v.expDay[x.id] = S.day; v.exp++; S.rep = (S.rep || 0) + 1;
+      if (Math.random() < ch) { const g = Math.round(rnd(x.lo, x.hi) * (1 + Math.max(0, P - x.dg) * .03)); S.money += g; let l = ''; if (Math.random() < .45) { const k = one(x.loot); S.inv[k] = (S.inv[k] || 0) + 1; l = ' Dapat juga ' + ITEMS[k].e + ' ' + ITEMS[k].n + '!'; } OP.msg = '✅ ' + x.ok + ' Untung ' + rmf(g) + '.' + l; log('✅ Ekspedisi ' + x.n + ' berjaya: ' + rmf(g)); try { sfx('goal'); } catch (e) { } }
+      else { const c = Math.round(x.fuel * (.5 + Math.random()) * (v.takaful ? .5 : 1)); S.money = Math.max(0, S.money - c); OP.msg = '❌ ' + x.no + ' Kerugian tambahan ' + rmf(c) + '. Naik taraf peralatan untuk peluang lebih baik.'; log('❌ Ekspedisi ' + x.n + ' gagal.'); }
+    }
+    else if (a === 'bos') { if (v.expDay.todak === S.day || power() < 8 || !pay(BOSS.fuel)) return; v.expDay.todak = S.day; const pm = 60 + power() * 6; OP.fight = { bh: 100, ph: pm, pm, st: 0, lg: ['Raja Todak muncul dari kegelapan palung!'] }; OP.msg = ''; }
+    else if (a === 'jualh') { const k = d.k, q = S.inv[k] || 0; S.money += ORIG[k] * q; S.inv[k] = 0; try { sfx('duit'); } catch (e) { } }
+    else if (f && a.indexOf('f_') === 0) {
+      const P = power();
+      if (a === 'f_serang') { const dm = rnd(14, 24) + Math.round(P * 1.5); f.bh -= dm; f.lg.push('Anda menyerang! -' + dm); }
+      else if (a === 'f_jaring') { if (Math.random() < .5) { f.st = 1; f.bh -= 6; f.lg.push('Jaring mengena, Raja Todak pengsan sebentar! -6'); } else f.lg.push('Jaring terlepas.'); }
+      else { f.ph = Math.min(f.pm, f.ph + 20); f.lg.push('Anda merawat luka. +20'); }
+      if (f.bh <= 0) { fightEnd(true); } else if (f.st) { f.st = 0; f.lg.push('Raja Todak masih terkejut, tidak menyerang.'); } else { const dm = rnd(10, 22); f.ph -= dm; f.lg.push('Raja Todak menyerang! -' + dm); if (f.ph <= 0) fightEnd(false); }
+    }
+    done();
+  }
+  el.addEventListener('click', e => { const b = e.target.closest('[data-op]'); if (b) act(b.dataset.op, b.dataset); });
+  function open() { OP.on = true; OP.msg = ''; el.style.display = 'block'; try { tick(); } catch (e) { } render(); try { sfx('klik'); } catch (e) { } }
+  window.peluang20 = open;
+  function addBtn() { if (document.querySelector('[data-a="peluang"]')) return true; const b = document.querySelector('[data-a="laut"]') || document.querySelector('[data-a="bandar"]'); if (!b) return false; const n = b.cloneNode(false); n.setAttribute('data-a', 'peluang'); n.innerHTML = '💼<span>Peluang</span>'; b.parentNode.insertBefore(n, b.nextSibling); return true; }
+  let tries = 0; (function w() { if (!addBtn() && tries++ < 20) setTimeout(w, 400); })();
+  document.addEventListener('click', e => { const b = e.target.closest('[data-a="peluang"],[data-do="peluang"]'); if (!b) return; e.stopPropagation(); e.preventDefault(); try { closeSheet(); } catch (er) { } open(); }, true);
+  const _bh3 = bandarHtml; bandarHtml = function () { return _bh3() + '<button class="btn gold wide" style="margin-top:10px" data-do="peluang">💼 Pusat Peluang (aset, misi, cerita, ekspedisi)</button>'; };
+})();
+
+
 /* ================= LOOP ================= */
 let last = performance.now(), saveT = 0;
 function frame(now) {
